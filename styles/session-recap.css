@@ -66,3 +66,7 @@
 .sr-item.editable.selected { outline: 2px solid #e9bd7c; outline-offset: 3px; }
 .sr-editor footer { justify-content: space-between; }.sr-editor footer > div { display: flex; gap: 8px; }
 @media (max-width: 850px) { .sr-work aside { width: 230px; }.sr-workspace-header span { display: none; } }
+.sr-file-field { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #cfc0b8; font-size: 12px; }
+.sr-editor .sr-file-field > button:not(.sr-clear-file) { width: 100%; text-align: left; }
+.sr-file-field small { overflow-wrap: anywhere; color: #a99ba3; line-height: 1.4; }
+.sr-editor .sr-file-field .sr-clear-file { align-self: flex-start; min-height: 0; padding: 0; border: 0; background: transparent; color: #dfb6ae; font-size: 11px; }
