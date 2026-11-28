@@ -1,6 +1,6 @@
 const ID = 'session-recap';
 const CHANNEL = `module.${ID}`;
-const emptyFrame = () => ({ title: 'Novo quadro', music: '', elements: [] });
+const emptyFrame = () => ({ title: 'Novo quadro', music: '', backgroundColor: '#211e2a', backgroundImage: '', elements: [] });
 const emptyRecap = () => ({ frames: [emptyFrame()] });
 let draft, frameIndex = 0, selection = -1, editor, presentation, audio;
 const copy = value => foundry.utils.deepClone(value);
@@ -39,14 +39,14 @@ function openEditor() {
 
 function renderEditor() {
   const f = frame();
-  editor.innerHTML = `<header><strong>Session Recap</strong><button data-action="close">✕</button></header>
-    <div class="sr-work"><aside><div class="sr-row"><strong>Quadros</strong><button data-action="add-frame">+</button></div>
+  editor.innerHTML = `<header><div class="sr-brand"><span class="sr-brand-icon">✦</span><div><strong>Session Recap</strong><small>ESTÚDIO DE HISTÓRIAS</small></div></div><button class="sr-close" data-action="close" title="Fechar">✕</button></header>
+    <div class="sr-work"><aside><div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-row"><strong>Quadros</strong><button data-action="add-frame" title="Adicionar quadro">+</button></div>
     ${draft.frames.map((x,i) => `<div class="sr-row"><button class="${i===frameIndex?'active':''}" data-frame="${i}">${escape(x.title || `Quadro ${i+1}`)}</button><button data-move-frame="${i}" data-direction="-1" title="Mover para cima">↑</button><button data-move-frame="${i}" data-direction="1" title="Mover para baixo">↓</button></div>`).join('')}
     <button data-action="delete-frame">Excluir quadro</button></aside>
-    <main><div class="sr-row"><label>Título <input data-field="title" value="${escape(f.title)}"></label><label>Música (caminho ou URL) <input data-field="music" value="${escape(f.music)}" placeholder="audio/recap.ogg"></label></div>
-    <div class="sr-row"><button data-action="add-text">+ Texto</button><button data-action="add-image">+ Imagem</button><span>Arraste os elementos no quadro.</span></div>
-    <div class="sr-canvas">${f.elements.map((e,i) => elementMarkup(e,i,true)).join('')}</div>
-    <div class="sr-elements"><strong>Ordem de aparição</strong>${f.elements.map((e,i) => `<div class="sr-row"><button data-select="${i}">${i+1}. ${escape(e.type === 'text' ? e.content : e.src || 'Imagem')}</button><button data-move-element="${i}" data-direction="-1">↑</button><button data-move-element="${i}" data-direction="1">↓</button><button data-delete-element="${i}">✕</button></div>`).join('')}</div>
+    <main><div class="sr-section-label">CONFIGURAÇÕES DO QUADRO</div><div class="sr-settings"><label>Título <input data-field="title" value="${escape(f.title)}"></label><label>Música <input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL do áudio"></label><label class="sr-color-field">Cor de fundo <input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><label>Imagem de fundo <input data-field="backgroundImage" value="${escape(f.backgroundImage || '')}" placeholder="Caminho ou URL da imagem"></label></div>
+    <div class="sr-toolbar"><div><button data-action="add-text">＋ Texto</button><button data-action="add-image">＋ Imagem</button></div><span>Arraste os elementos para compor a cena</span></div>
+    <div class="sr-canvas">${f.elements.map((e,i) => elementMarkup(e,i,true)).join('')}${!f.elements.length ? '<div class="sr-empty"><span>✦</span><strong>Uma história começa aqui</strong><small>Adicione texto ou imagens para criar seu quadro.</small></div>' : ''}</div>
+    <div class="sr-elements"><div class="sr-section-label">SEQUÊNCIA DA CENA</div><strong>Ordem de aparição</strong>${f.elements.map((e,i) => `<div class="sr-row"><button data-select="${i}">${i+1}. ${escape(e.type === 'text' ? e.content : e.src || 'Imagem')}</button><button data-move-element="${i}" data-direction="-1">↑</button><button data-move-element="${i}" data-direction="1">↓</button><button data-delete-element="${i}">✕</button></div>`).join('') || '<p class="sr-hint">Os elementos aparecerão aqui na ordem em que serão revelados.</p>'}</div>
     ${selection >= 0 && f.elements[selection] ? `<label>${f.elements[selection].type === 'text' ? 'Texto' : 'Caminho ou URL da imagem'} <input data-element-value value="${escape(f.elements[selection].type === 'text' ? f.elements[selection].content : f.elements[selection].src)}"></label>` : ''}
     </main></div><footer><button data-action="save">Salvar</button><button data-action="present">Salvar e apresentar</button><button data-action="stop">Encerrar apresentação</button></footer>`;
   editor.querySelectorAll('[data-frame]').forEach(b => b.onclick = () => { frameIndex = Number(b.dataset.frame); selection = -1; renderEditor(); });
@@ -70,12 +70,18 @@ function renderEditor() {
     }
   });
   const canvas=editor.querySelector('.sr-canvas');
+  applyBackground(canvas, f);
   canvas.querySelectorAll('[data-item]').forEach(node => node.addEventListener('pointerdown', event => {
     event.preventDefault(); const index=Number(node.dataset.item), item=frame().elements[index], rect=canvas.getBoundingClientRect();
     const startX=event.clientX, startY=event.clientY, x=item.x, y=item.y; node.setPointerCapture(event.pointerId);
     node.onpointermove = e => { item.x=Math.max(0,Math.min(90,x+(e.clientX-startX)/rect.width*100)); item.y=Math.max(0,Math.min(90,y+(e.clientY-startY)/rect.height*100)); node.style.left=`${item.x}%`; node.style.top=`${item.y}%`; };
     node.onpointerup = () => { selection=index; renderEditor(); };
   }));
+}
+function validColor(value) { return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#211e2a'; }
+function applyBackground(target, f) {
+  target.style.backgroundColor = validColor(f.backgroundColor);
+  if (f.backgroundImage) target.style.backgroundImage = `url(${JSON.stringify(f.backgroundImage)})`;
 }
 function elementMarkup(e,i,editable=false) {
   const x=Math.max(0,Math.min(100,Number(e.x)||0)), y=Math.max(0,Math.min(100,Number(e.y)||0));
@@ -97,6 +103,7 @@ function showPresentation(state) {
   const f=state.recap?.frames?.[state.frame]; if(!f)return;
   if(!presentation) { presentation=document.createElement('div'); presentation.className='sr-presentation'; document.body.append(presentation); }
   presentation.innerHTML=`<div class="sr-stage">${f.elements.slice(0,state.step).map((e,i)=>elementMarkup(e,i)).join('')}</div>${game.user.isGM?`<div class="sr-controls"><button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step}/${f.elements.length}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button></div>`:''}`;
+  applyBackground(presentation.querySelector('.sr-stage'), f);
   presentation.querySelector('[data-prev]')?.addEventListener('click',()=>navigate(-1));
   presentation.querySelector('[data-next]')?.addEventListener('click',()=>navigate(1));
   presentation.querySelector('[data-stop]')?.addEventListener('click',()=>broadcast({active:false}));
