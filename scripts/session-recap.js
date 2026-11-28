@@ -14,15 +14,23 @@ Hooks.once('init', () => {
   game.keybindings.register(ID, 'previous', { name: 'Passo anterior do Session Recap', editable: [{key: 'ArrowLeft'}], onDown: () => navigate(-1), restricted: true });
 });
 
+Hooks.on('getSceneControlButtons', controls => {
+  if (!controls.tokens?.tools) return;
+  controls.tokens.tools.sessionRecap = {
+    name: 'sessionRecap',
+    title: 'Session Recap',
+    icon: 'fa-solid fa-book-open',
+    order: Object.keys(controls.tokens.tools).length,
+    button: true,
+    visible: game.user.isGM,
+    onChange: () => openEditor()
+  };
+});
+
 Hooks.once('ready', () => {
   game.socket.on(CHANNEL, message => {
     if (message?.type === 'state') showPresentation(message.state);
   });
-  if (game.user.isGM) {
-    const button = document.createElement('button');
-    button.className = 'sr-launch'; button.textContent = 'Session Recap';
-    button.addEventListener('click', openEditor); document.body.append(button);
-  }
   const state = game.settings.get(ID, 'presentation');
   if (state?.active) showPresentation(state);
   game.modules.get(ID).api = { open: openEditor };
