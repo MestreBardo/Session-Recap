@@ -1,9 +1,10 @@
 {
   "id": "session-recap",
   "title": "Session Recap",
-  "description": "Um módulo para recapitular sessões de RPG no Foundry Virtual Tabletop.",
+  "description": "Apresente os acontecimentos da última sessão em quadros visuais.",
   "version": "0.1.0",
-  "compatibility": {
-    "minimum": "14"
-  }
+  "compatibility": { "minimum": "14" },
+  "esmodules": ["scripts/session-recap.js"],
+  "styles": ["styles/session-recap.css"],
+  "socket": true
 }
