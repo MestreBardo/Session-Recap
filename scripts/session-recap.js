@@ -2,7 +2,9 @@ const ID = 'session-recap';
 const CHANNEL = `module.${ID}`;
 const emptyFrame = () => ({ title: 'Novo quadro', music: '', backgroundColor: '#211e2a', backgroundImage: '', elements: [] });
 const emptyRecap = () => ({ frames: [emptyFrame()] });
-let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation, audio;
+let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation;
+const audioTracks = { general: null, frame: null };
+let localVolume = 1;
 const copy = value => foundry.utils.deepClone(value);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const frame = () => draft.frames[frameIndex];
@@ -47,6 +49,7 @@ function nextPosition(frames, index, step, direction) {
 
 Hooks.once('init', () => {
   game.settings.register(ID, 'recap', { scope: 'world', config: false, type: Object, default: emptyRecap() });
+  game.settings.register(ID, 'localVolume', { scope: 'client', config: false, type: Number, default: 1 });
   game.settings.register(ID, 'presentation', { scope: 'world', config: false, type: Object, default: { active: false } });
   game.keybindings.register(ID, 'next', { name: 'Próximo passo do Session Recap', editable: [{key: 'ArrowRight'}], onDown: () => navigate(1), restricted: true });
   game.keybindings.register(ID, 'previous', { name: 'Passo anterior do Session Recap', editable: [{key: 'ArrowLeft'}], onDown: () => navigate(-1), restricted: true });
@@ -79,6 +82,7 @@ Hooks.once('ready', () => {
     event.stopPropagation();
     broadcast({active:false}).catch(() => ui.notifications.error('Não foi possível encerrar a apresentação.'));
   }, true);
+  localVolume = clampVolume(game.settings.get(ID, 'localVolume'));
   const state = game.settings.get(ID, 'presentation');
   if (state?.active) showPresentation(state);
   game.modules.get(ID).api = { open: openEditor };
@@ -104,9 +108,9 @@ function renderEditor() {
     .map(({element:e, index:i, step}) => `<div class="sr-sequence-row"><button class="sr-sequence-item" data-select="${i}"><span>${step === 0 ? 'INÍCIO' : `PASSO ${step}`}</span> ${escape(itemLabel(e))}</button></div>`).join('');
   let sidebar;
   if (panel === 'list') {
-    sidebar = `<div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button>`;
+    sidebar = `<div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button><div class="sr-side-sequence"><div class="sr-aside-title">TRILHA SONORA</div><h3>Música geral</h3><p>Toca durante toda a apresentação.</p>${musicControls(draft, 'general')}</div>`;
   } else if (panel === 'frame') {
-    sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Itens no mesmo passo aparecem juntos. Passo 0 aparece desde o início.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
+    sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div>${musicControls(f, 'frame')}</div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Itens no mesmo passo aparecem juntos. Passo 0 aparece desde o início.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
   } else {
     const isText = item.type === 'text', isSpeech = item.type === 'speech', isImage = item.type === 'image', isShape = ['circle','rectangle','speech'].includes(item.type);
     sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${escape(itemLabel(item))}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText || isSpeech ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : isImage ? `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>` : ''}${isShape ? `<label>Cor da forma <input type="color" data-item-color value="${escape(shapeColor(item))}"></label>` : ''}${isText || isSpeech ? `<label>Fonte<select data-text-font>${Object.entries(FONT_OPTIONS).map(([key, option]) => `<option value="${key}" ${key === fontKey(item) ? 'selected' : ''}>${option.label}</option>`).join('')}</select></label><label>Tamanho da fonte <input type="number" min="8" max="160" step="1" data-text-size value="${fontSize(item)}"></label><label>Cor do texto <input type="color" data-text-color value="${textColor(item)}"></label>` : ''}</div><div class="sr-item-step"><label>Quando aparece <input type="number" min="0" step="1" data-item-step value="${itemStep(item, selection)}"></label><small>0: já aparece no início. Itens com o mesmo número aparecem juntos.</small></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
@@ -119,6 +123,8 @@ function renderEditor() {
   editor.querySelectorAll('[data-field]').forEach(input => input.onchange = () => { frame()[input.dataset.field]=input.value; renderEditor(); });
   editor.querySelectorAll('[data-move-frame]').forEach(b => b.onclick = () => { const from=Number(b.dataset.moveFrame), to=from+Number(b.dataset.direction); if(to<0||to>=draft.frames.length)return; [draft.frames[from],draft.frames[to]]=[draft.frames[to],draft.frames[from]]; if(frameIndex===from)frameIndex=to; else if(frameIndex===to)frameIndex=from; renderEditor(); });
   editor.querySelectorAll('[data-select]').forEach(b => b.onclick = () => { selection=Number(b.dataset.select); panel='item'; renderEditor(); });
+  const trackVolume=editor.querySelector('[data-track-volume]');
+  if (trackVolume) trackVolume.oninput=() => { const target=trackVolume.dataset.trackVolume === 'general' ? draft : frame(); target.musicVolume=clampVolume(Number(trackVolume.value)/100); editor.querySelector('[data-track-value]').textContent=`${trackVolume.value}%`; };
   const stepInput = editor.querySelector('[data-item-step]');
   if (stepInput) stepInput.onchange = () => {
     const value = stepInput.valueAsNumber;
@@ -146,6 +152,10 @@ function renderEditor() {
       case 'back-frame': panel='frame'; selection=-1; renderEditor(); break;
       case 'add-frame': draft.frames.push(emptyFrame()); frameIndex=draft.frames.length-1; selection=-1; panel='frame'; renderEditor(); break;
       case 'delete-frame': if(draft.frames.length===1) { ui.notifications.warn('É necessário manter ao menos um quadro.'); return; } draft.frames.splice(frameIndex,1); frameIndex=Math.min(frameIndex,draft.frames.length-1); selection=-1; panel='list'; renderEditor(); break;
+      case 'pick-general-music': chooseFile(draft, 'music', 'audio'); break;
+      case 'clear-general-music': draft.music=''; renderEditor(); break;
+      case 'pick-frame-music': chooseFile(f, 'music', 'audio'); break;
+      case 'clear-frame-music': f.music=''; renderEditor(); break;
       case 'pick-background': chooseImage(f, 'backgroundImage'); break;
       case 'clear-background': f.backgroundImage=''; renderEditor(); break;
       case 'pick-image': chooseImage(item, 'src'); break;
@@ -199,10 +209,19 @@ function renderEditor() {
   }));
 }
 function fileName(path) { return path ? path.split('/').pop() : 'Nenhuma imagem selecionada'; }
+function clampVolume(value) { return Number.isFinite(value) ? Math.min(1,Math.max(0,value)) : 1; }
+function musicControls(target, scope) {
+  const name=target.music ? target.music.split('/').pop() : 'Nenhuma música selecionada';
+  const volume=Math.round(clampVolume(target.musicVolume)*100);
+  return `<div class="sr-file-field"><span>${scope === 'frame' ? 'Música deste quadro' : 'Arquivo de áudio'}</span><button type="button" data-action="pick-${scope}-music"><i class="fa-solid fa-music" aria-hidden="true"></i> ${target.music ? 'Trocar música' : 'Escolher música'}</button><small>${escape(name)}</small>${target.music ? `<button type="button" class="sr-clear-file" data-action="clear-${scope}-music">Remover música</button>` : ''}<label>Volume <strong data-track-value>${volume}%</strong><input type="range" min="0" max="100" value="${volume}" data-track-volume="${scope}"></label></div>`;
+}
 function chooseImage(target, property) {
+  chooseFile(target, property, 'image');
+}
+function chooseFile(target, property, type) {
   const FilePicker = foundry.applications.apps.FilePicker.implementation;
   const picker = new FilePicker({
-    type: 'image',
+    type,
     current: target[property] || '',
     callback: path => { target[property] = path; if (editor) renderEditor(); }
   });
@@ -241,24 +260,44 @@ function showPresentation(state) {
   if(!state?.active) { presentation?.remove(); presentation=null; stopAudio(); return; }
   const f=state.recap?.frames?.[state.frame]; if(!f)return;
   if(!presentation) { presentation=document.createElement('div'); presentation.className='sr-presentation'; document.body.append(presentation); }
-  presentation.classList.toggle('sr-presenter', game.user.isGM);
-  presentation.innerHTML=`<div class="sr-display"><div class="sr-stage">${f.elements.map((e,i) => ({e,i})).filter(({e,i}) => itemStep(e,i) <= state.step).map(({e,i}) => elementMarkup(e,i)).join('')}</div></div>${game.user.isGM?`<div class="sr-controls"><button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step === 0 ? 'Início' : `Passo ${state.step}`}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button></div>`:''}`;
+  presentation.innerHTML=`<div class="sr-display"><div class="sr-stage">${f.elements.map((e,i) => ({e,i})).filter(({e,i}) => itemStep(e,i) <= state.step).map(({e,i}) => elementMarkup(e,i)).join('')}</div></div><div class="sr-controls">${game.user.isGM ? `<button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step === 0 ? 'Início' : `Passo ${state.step}`}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button>` : ''}<label class="sr-listener-volume">Seu volume <input type="range" min="0" max="100" value="${Math.round(localVolume*100)}" data-local-volume aria-label="Seu volume"><span data-local-value>${Math.round(localVolume*100)}%</span></label></div>`;
   applyBackground(presentation.querySelector('.sr-stage'), f);
   presentation.querySelector('[data-prev]')?.addEventListener('click',()=>navigate(-1));
   presentation.querySelector('[data-next]')?.addEventListener('click',()=>navigate(1));
   presentation.querySelector('[data-stop]')?.addEventListener('click',()=>broadcast({active:false}));
-  if(presentation.dataset.music !== (f.music||'')) {
-    stopAudio(); presentation.dataset.music=f.music||'';
-    if(f.music) {
-      audio=new Audio(f.music); audio.loop=true;
-      const current=audio;
-      current.play().catch(()=> {
-        if (audio !== current || !presentation) return;
-        const unlock=document.createElement('button'); unlock.className='sr-audio'; unlock.textContent='Ativar áudio';
-        unlock.onclick=() => current.play().then(()=>unlock.remove()).catch(()=>ui.notifications.warn('Não foi possível reproduzir o áudio.'));
-        presentation.append(unlock);
-      });
+  const volume= presentation.querySelector('[data-local-volume]');
+  volume.addEventListener('input', () => { localVolume=clampVolume(Number(volume.value)/100); presentation.querySelector('[data-local-value]').textContent=`${volume.value}%`; applyAudioVolumes(); });
+  volume.addEventListener('change', () => game.settings.set(ID,'localVolume',localVolume));
+  syncAudio('general', state.recap.music, state.recap.musicVolume);
+  syncAudio('frame', f.music, f.musicVolume);
+  if (Object.values(audioTracks).some(track => track?.blocked)) showAudioUnlock();
+}
+function applyAudioVolumes() {
+  for (const track of Object.values(audioTracks)) if (track) track.sound.volume=clampVolume(track.volume)*localVolume;
+}
+function syncAudio(key, path, volume) {
+  let track=audioTracks[key]; path=path || '';
+  if (track?.path !== path) {
+    if (track) track.sound.pause();
+    track=path ? {path, sound:new Audio(path), volume:clampVolume(volume), blocked:false} : null;
+    audioTracks[key]=track;
+    if (track) {
+      track.sound.loop=true; applyAudioVolumes();
+      track.sound.play().then(() => { track.blocked=false; }).catch(() => { if (audioTracks[key]===track && presentation) { track.blocked=true; showAudioUnlock(); } });
     }
   }
+  if (track) track.volume=clampVolume(volume);
+  applyAudioVolumes();
 }
-function stopAudio() { if(audio) { audio.pause(); audio=null; } }
+function showAudioUnlock() {
+  if (!presentation || presentation.querySelector('.sr-audio')) return;
+  const unlock=document.createElement('button'); unlock.className='sr-audio'; unlock.textContent='Ativar áudio';
+  unlock.onclick=async () => {
+    const blocked=Object.values(audioTracks).filter(track => track?.blocked);
+    await Promise.all(blocked.map(track => track.sound.play().then(() => {track.blocked=false;}).catch(() => {})));
+    if (Object.values(audioTracks).some(track => track?.blocked)) ui.notifications.warn('Não foi possível reproduzir o áudio.');
+    else unlock.remove();
+  };
+  presentation.append(unlock);
+}
+function stopAudio() { for (const key of Object.keys(audioTracks)) { if (audioTracks[key]) audioTracks[key].sound.pause(); audioTracks[key]=null; } }
