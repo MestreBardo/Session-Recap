@@ -70,3 +70,13 @@
 .sr-editor .sr-file-field > button:not(.sr-clear-file) { width: 100%; text-align: left; }
 .sr-file-field small { overflow-wrap: anywhere; color: #a99ba3; line-height: 1.4; }
 .sr-editor .sr-file-field .sr-clear-file { align-self: flex-start; min-height: 0; padding: 0; border: 0; background: transparent; color: #dfb6ae; font-size: 11px; }
+.sr-item.sr-sized { max-width: none; min-width: 0; box-sizing: border-box; }
+.sr-item.sr-sized > img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: fill; }
+.sr-item.sr-shape { background: var(--sr-shape-color); text-shadow: none; }
+.sr-item.sr-shape-circle { border-radius: 50%; }
+.sr-item.sr-shape-rectangle { border-radius: 3px; }
+.sr-item.sr-shape-speech { display: flex; align-items: center; justify-content: center; padding: 1%; border-radius: 18px; color: #25202a; text-align: center; }
+.sr-item.sr-shape-speech > span:not(.sr-resize-handle) { max-width: 100%; max-height: 100%; overflow: hidden; overflow-wrap: anywhere; }
+.sr-item.sr-shape-speech::after { content: ''; position: absolute; left: 16%; bottom: -15%; width: 24%; height: 22%; background: var(--sr-shape-color); clip-path: polygon(0 0,100% 0,0 100%); }
+.sr-resize-handle { position: absolute; right: -7px; bottom: -7px; z-index: 4; width: 14px; height: 14px; border: 2px solid #27202c; border-radius: 3px; background: #f0ca92; cursor: nwse-resize; touch-action: none; }
+.sr-context-menu { max-height: 90%; overflow-y: auto; }
