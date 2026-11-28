@@ -16,4 +16,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1.1 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.1' --notes 'Versão inicial para testes. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
+          gh release create v0.1.2 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.2' --notes 'Editor renovado com grade pontilhada e cor ou imagem de fundo por quadro. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
