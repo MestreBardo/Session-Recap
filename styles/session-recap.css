@@ -97,3 +97,10 @@
 .sr-presentation .sr-stage { flex: none; width: min(100vw, 177.7778vh); max-width: 100%; max-height: 100%; }
 .sr-presentation.sr-presenter .sr-stage { width: min(100vw, calc(177.7778vh - 113.7778px)); }
 .sr-presentation .sr-controls { position: static; flex: 0 0 var(--sr-footer-height); width: 100%; justify-content: center; box-sizing: border-box; border-radius: 0; background: #211b24; }
+/* Everyone has a personal volume control in the dedicated footer. */
+.sr-presentation { --sr-footer-height: 64px; }
+.sr-presentation .sr-stage { width: min(100vw, calc(177.7778vh - 113.7778px)); }
+.sr-listener-volume { display: flex; gap: 8px; align-items: center; color: #eee3dc; white-space: nowrap; font-size: 12px; margin-left: 12px; }
+.sr-listener-volume input { width: 100px; }
+.sr-editor input[type=range] { min-height: auto; padding: 0; }
+@media (max-width: 650px) { .sr-listener-volume { margin-left: 0; }.sr-listener-volume input { width: 60px; }.sr-controls { gap: 3px; font-size: 10px; } }
