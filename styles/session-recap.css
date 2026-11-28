@@ -82,3 +82,6 @@
 .sr-context-menu { max-height: 90%; overflow-y: auto; }
 .sr-canvas, .sr-stage { container-type: inline-size; }
 .sr-editor select[data-text-font] { width: 100%; min-height: 34px; padding: 5px 8px; color: #f7f1e8; background: #26222d; border: 1px solid #4b404b; border-radius: 6px; }
+/* Older images without saved dimensions must scale with the frame, not the viewport. */
+.sr-item.sr-image:not(.sr-sized) { width: 20%; min-width: 0; max-width: none; }
+.sr-item.sr-image:not(.sr-sized) > img { display: block; width: 100%; height: auto; max-width: none; max-height: none; }
