@@ -73,6 +73,12 @@ Hooks.once('ready', () => {
   game.socket.on(CHANNEL, message => {
     if (message?.type === 'state') showPresentation(message.state);
   });
+  document.addEventListener('keydown', event => {
+    if (!game.user.isGM || !presentation || event.key !== 'Escape' || event.repeat) return;
+    event.preventDefault();
+    event.stopPropagation();
+    broadcast({active:false}).catch(() => ui.notifications.error('Não foi possível encerrar a apresentação.'));
+  }, true);
   const state = game.settings.get(ID, 'presentation');
   if (state?.active) showPresentation(state);
   game.modules.get(ID).api = { open: openEditor };
@@ -235,7 +241,8 @@ function showPresentation(state) {
   if(!state?.active) { presentation?.remove(); presentation=null; stopAudio(); return; }
   const f=state.recap?.frames?.[state.frame]; if(!f)return;
   if(!presentation) { presentation=document.createElement('div'); presentation.className='sr-presentation'; document.body.append(presentation); }
-  presentation.innerHTML=`<div class="sr-stage">${f.elements.map((e,i) => ({e,i})).filter(({e,i}) => itemStep(e,i) <= state.step).map(({e,i}) => elementMarkup(e,i)).join('')}</div>${game.user.isGM?`<div class="sr-controls"><button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step === 0 ? 'Início' : `Passo ${state.step}`}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button></div>`:''}`;
+  presentation.classList.toggle('sr-presenter', game.user.isGM);
+  presentation.innerHTML=`<div class="sr-display"><div class="sr-stage">${f.elements.map((e,i) => ({e,i})).filter(({e,i}) => itemStep(e,i) <= state.step).map(({e,i}) => elementMarkup(e,i)).join('')}</div></div>${game.user.isGM?`<div class="sr-controls"><button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step === 0 ? 'Início' : `Passo ${state.step}`}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button></div>`:''}`;
   applyBackground(presentation.querySelector('.sr-stage'), f);
   presentation.querySelector('[data-prev]')?.addEventListener('click',()=>navigate(-1));
   presentation.querySelector('[data-next]')?.addEventListener('click',()=>navigate(1));
