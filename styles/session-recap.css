@@ -80,3 +80,5 @@
 .sr-item.sr-shape-speech::after { content: ''; position: absolute; left: 16%; bottom: -15%; width: 24%; height: 22%; background: var(--sr-shape-color); clip-path: polygon(0 0,100% 0,0 100%); }
 .sr-resize-handle { position: absolute; right: -7px; bottom: -7px; z-index: 4; width: 14px; height: 14px; border: 2px solid #27202c; border-radius: 3px; background: #f0ca92; cursor: nwse-resize; touch-action: none; }
 .sr-context-menu { max-height: 90%; overflow-y: auto; }
+.sr-canvas, .sr-stage { container-type: inline-size; }
+.sr-editor select[data-text-font] { width: 100%; min-height: 34px; padding: 5px 8px; color: #f7f1e8; background: #26222d; border: 1px solid #4b404b; border-radius: 6px; }
