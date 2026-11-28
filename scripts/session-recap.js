@@ -6,6 +6,16 @@ let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation,
 const copy = value => foundry.utils.deepClone(value);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const frame = () => draft.frames[frameIndex];
+const FONT_OPTIONS = {
+  sans: {label: 'Sem serifa', css: 'Arial, sans-serif'},
+  serif: {label: 'Com serifa', css: 'Georgia, serif'},
+  classic: {label: 'Clássica', css: 'Times, serif'},
+  mono: {label: 'Máquina de escrever', css: 'Courier, monospace'},
+  fantasy: {label: 'Fantasia', css: 'Palatino, serif'}
+};
+const fontKey = item => Object.hasOwn(FONT_OPTIONS, item.fontFamily) ? item.fontFamily : 'sans';
+const fontSize = item => Number.isFinite(item.fontSize) && item.fontSize >= 8 && item.fontSize <= 160 ? item.fontSize : 32;
+const textColor = item => /^#[0-9a-f]{6}$/i.test(item.textColor || '') ? item.textColor : (item.type === 'speech' ? '#25202a' : '#ffffff');
 const itemLabel = e => e.type === 'text' ? (e.content || 'Texto') : ({image:'Imagem',circle:'Círculo',rectangle:'Retângulo',speech:'Balão de fala'}[e.type] || 'Elemento');
 function createItem(type, x, y, step) {
   const base = {type, x, y, step};
@@ -93,7 +103,7 @@ function renderEditor() {
     sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Itens no mesmo passo aparecem juntos. Passo 0 aparece desde o início.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
   } else {
     const isText = item.type === 'text', isSpeech = item.type === 'speech', isImage = item.type === 'image', isShape = ['circle','rectangle','speech'].includes(item.type);
-    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${escape(itemLabel(item))}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText || isSpeech ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : isImage ? `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>` : ''}${isShape ? `<label>Cor <input type="color" data-item-color value="${escape(shapeColor(item))}"></label>` : ''}</div><div class="sr-item-step"><label>Quando aparece <input type="number" min="0" step="1" data-item-step value="${itemStep(item, selection)}"></label><small>0: já aparece no início. Itens com o mesmo número aparecem juntos.</small></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
+    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${escape(itemLabel(item))}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText || isSpeech ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : isImage ? `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>` : ''}${isShape ? `<label>Cor da forma <input type="color" data-item-color value="${escape(shapeColor(item))}"></label>` : ''}${isText || isSpeech ? `<label>Fonte<select data-text-font>${Object.entries(FONT_OPTIONS).map(([key, option]) => `<option value="${key}" ${key === fontKey(item) ? 'selected' : ''}>${option.label}</option>`).join('')}</select></label><label>Tamanho da fonte <input type="number" min="8" max="160" step="1" data-text-size value="${fontSize(item)}"></label><label>Cor do texto <input type="color" data-text-color value="${textColor(item)}"></label>` : ''}</div><div class="sr-item-step"><label>Quando aparece <input type="number" min="0" step="1" data-item-step value="${itemStep(item, selection)}"></label><small>0: já aparece no início. Itens com o mesmo número aparecem juntos.</small></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
   }
   const workspace = panel === 'list'
     ? `<div class="sr-overview"><div class="sr-section-label">SUA HISTÓRIA</div><h1>Momentos da última sessão</h1><p>Selecione um quadro para editar ou crie um novo.</p><div class="sr-frame-grid">${draft.frames.map((x,i) => `<button class="sr-frame-card" data-frame="${i}"><span class="sr-card-preview">✦</span><span class="sr-card-number">QUADRO ${String(i + 1).padStart(2,'0')}</span><strong>${escape(x.title || 'Sem título')}</strong><small>${x.elements.length} ${x.elements.length === 1 ? 'item' : 'itens'}</small></button>`).join('')}<button class="sr-new-card" data-action="add-frame"><span>＋</span>Novo quadro</button></div></div>`
@@ -109,6 +119,16 @@ function renderEditor() {
     if (!Number.isSafeInteger(value) || value < 0) { ui.notifications.warn('Use um número inteiro igual ou maior que zero.'); stepInput.value = itemStep(frame().elements[selection], selection); return; }
     frame().elements[selection].step = value; renderEditor();
   };
+  const fontInput=editor.querySelector('[data-text-font]');
+  if (fontInput) fontInput.onchange = () => { frame().elements[selection].fontFamily=Object.hasOwn(FONT_OPTIONS,fontInput.value) ? fontInput.value : 'sans'; renderEditor(); };
+  const fontSizeInput=editor.querySelector('[data-text-size]');
+  if (fontSizeInput) fontSizeInput.onchange = () => {
+    const size=fontSizeInput.valueAsNumber;
+    if (!Number.isInteger(size) || size < 8 || size > 160) { ui.notifications.warn('Escolha um tamanho de fonte entre 8 e 160.'); fontSizeInput.value=fontSize(frame().elements[selection]); return; }
+    frame().elements[selection].fontSize=size; renderEditor();
+  };
+  const textColorInput=editor.querySelector('[data-text-color]');
+  if (textColorInput) textColorInput.onchange = () => { frame().elements[selection].textColor=textColorInput.value; renderEditor(); };
   const colorInput = editor.querySelector('[data-item-color]');
   if (colorInput) colorInput.onchange = () => { frame().elements[selection].color=colorInput.value; renderEditor(); };
   const input=editor.querySelector('[data-element-value]');
@@ -196,9 +216,10 @@ function elementMarkup(e,i,editable=false,selected=false) {
   const height = Math.max(3,Math.min(100,Number(e.height)|| (e.type==='circle'?32:20)));
   const sizeStyle = sized ? `width:${width}%;height:${height}%;` : '';
   const colorStyle = shape ? `--sr-shape-color:${shapeColor(e)};` : '';
+  const textStyle = ['text','speech'].includes(e.type) ? `font-family:${FONT_OPTIONS[fontKey(e)].css};font-size:${fontSize(e)/19.2}cqw;color:${textColor(e)};` : '';
   const content = e.type === 'image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione um arquivo na lateral') : e.type === 'speech' ? `<span>${escape(e.content || '')}</span>` : shape ? '' : escape(e.content);
   const resize = editable && selected && (e.type === 'image' || shape) ? '<span class="sr-resize-handle" data-resize title="Arraste para redimensionar"></span>' : '';
-  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${sized?'sr-sized':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}">${content}${resize}</div>`;
+  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${sized?'sr-sized':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}${textStyle}">${content}${resize}</div>`;
 }
 async function save() { await game.settings.set(ID,'recap',copy(draft)); ui.notifications.info('Session Recap salvo.'); }
 async function broadcast(state) { if(!game.user.isGM)return; await game.settings.set(ID,'presentation',state); game.socket.emit(CHANNEL,{type:'state',state}); showPresentation(state); }
