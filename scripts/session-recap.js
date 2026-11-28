@@ -219,7 +219,7 @@ function elementMarkup(e,i,editable=false,selected=false) {
   const textStyle = ['text','speech'].includes(e.type) ? `font-family:${FONT_OPTIONS[fontKey(e)].css};font-size:${fontSize(e)/19.2}cqw;color:${textColor(e)};` : '';
   const content = e.type === 'image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione um arquivo na lateral') : e.type === 'speech' ? `<span>${escape(e.content || '')}</span>` : shape ? '' : escape(e.content);
   const resize = editable && selected && (e.type === 'image' || shape) ? '<span class="sr-resize-handle" data-resize title="Arraste para redimensionar"></span>' : '';
-  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${sized?'sr-sized':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}${textStyle}">${content}${resize}</div>`;
+  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${sized?'sr-sized':''} ${e.type==='image'?'sr-image':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}${textStyle}">${content}${resize}</div>`;
 }
 async function save() { await game.settings.set(ID,'recap',copy(draft)); ui.notifications.info('Session Recap salvo.'); }
 async function broadcast(state) { if(!game.user.isGM)return; await game.settings.set(ID,'presentation',state); game.socket.emit(CHANNEL,{type:'state',state}); showPresentation(state); }
