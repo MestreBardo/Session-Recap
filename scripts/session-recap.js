@@ -14,17 +14,21 @@ Hooks.once('init', () => {
   game.keybindings.register(ID, 'previous', { name: 'Passo anterior do Session Recap', editable: [{key: 'ArrowLeft'}], onDown: () => navigate(-1), restricted: true });
 });
 
-Hooks.on('getSceneControlButtons', controls => {
-  if (!controls.tokens?.tools) return;
-  controls.tokens.tools.sessionRecap = {
-    name: 'sessionRecap',
-    title: 'Session Recap',
-    icon: 'fa-solid fa-book-open',
-    order: Object.keys(controls.tokens.tools).length,
-    button: true,
-    visible: game.user.isGM,
-    onChange: () => openEditor()
-  };
+Hooks.on('renderSceneDirectory', (_app, element) => {
+  if (!game.user.isGM) return;
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  if (!root || root.querySelector('.sr-scenes-button')) return;
+  const header = root.querySelector('.directory-header .action-buttons')
+    ?? root.querySelector('.directory-header .header-actions')
+    ?? root.querySelector('.directory-header')
+    ?? root.querySelector('.header-actions');
+  if (!header) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sr-scenes-button';
+  button.innerHTML = '<i class="fa-solid fa-book-open" aria-hidden="true"></i> Session Recap';
+  button.addEventListener('click', openEditor);
+  header.append(button);
 });
 
 Hooks.once('ready', () => {
