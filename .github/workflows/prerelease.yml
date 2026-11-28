@@ -16,4 +16,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1.3 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.3' --notes 'O acesso ao editor agora fica nos controles de tokens, sem botão flutuante. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
+          gh release create v0.1.4 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.4' --notes 'O acesso ao editor agora fica na aba Cenas da barra lateral. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
