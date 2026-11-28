@@ -1,4 +1,4 @@
-name: Initial prerelease
+name: Publish Foundry release
 on:
   push:
     branches: [feature/primeira-apresentacao]
@@ -12,8 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Package module
         run: zip -r session-recap.zip module.json scripts styles README.md
-      - name: Create prerelease
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1.0-alpha --target "$GITHUB_SHA" --prerelease --title 'Session Recap v0.1.0-alpha' --notes 'Protótipo para Foundry VTT v14. Ainda não testado em uma instalação real do Foundry; a sincronização e o áudio precisam de validação.' session-recap.zip
+          gh release create v0.1.1 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.1' --notes 'Versão inicial para testes. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
