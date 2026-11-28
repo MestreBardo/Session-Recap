@@ -3,6 +3,8 @@ const CHANNEL = `module.${ID}`;
 const emptyFrame = () => ({ title: 'Novo quadro', music: '', backgroundColor: '#211e2a', backgroundImage: '', elements: [] });
 const emptyRecap = () => ({ frames: [emptyFrame()] });
 let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation;
+let previousPresentation = null;
+let previousPresentationSignature = null;
 const audioTracks = { general: null, frame: null };
 let localVolume = 1;
 const copy = value => foundry.utils.deepClone(value);
@@ -233,7 +235,7 @@ function applyBackground(target, f) {
   if (f.backgroundImage) target.style.backgroundImage = `url(${JSON.stringify(f.backgroundImage)})`;
 }
 function shapeColor(e) { return /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : (e.type === 'speech' ? '#fff9ef' : '#d6b98d'); }
-function elementMarkup(e,i,editable=false,selected=false) {
+function elementMarkup(e,i,editable=false,selected=false,animate=false) {
   const x=Math.max(0,Math.min(100,Number(e.x)||0)), y=Math.max(0,Math.min(100,Number(e.y)||0));
   const shape=['circle','rectangle','speech'].includes(e.type);
   const sized = shape || (e.type === 'image' && Number.isFinite(e.width) && Number.isFinite(e.height));
@@ -244,7 +246,7 @@ function elementMarkup(e,i,editable=false,selected=false) {
   const textStyle = ['text','speech'].includes(e.type) ? `font-family:${FONT_OPTIONS[fontKey(e)].css};font-size:${fontSize(e)/19.2}cqw;color:${textColor(e)};` : '';
   const content = e.type === 'image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione um arquivo na lateral') : e.type === 'speech' ? `<span>${escape(e.content || '')}</span>` : shape ? '' : escape(e.content);
   const resize = editable && selected && (e.type === 'image' || shape) ? '<span class="sr-resize-handle" data-resize title="Arraste para redimensionar"></span>' : '';
-  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${sized?'sr-sized':''} ${e.type==='image'?'sr-image':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}${textStyle}">${content}${resize}</div>`;
+  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${animate?'sr-appear':''} ${sized?'sr-sized':''} ${e.type==='image'?'sr-image':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}${textStyle}">${content}${resize}</div>`;
 }
 async function save() { await game.settings.set(ID,'recap',copy(draft)); ui.notifications.info('Session Recap salvo.'); }
 async function broadcast(state) { if(!game.user.isGM)return; await game.settings.set(ID,'presentation',state); game.socket.emit(CHANNEL,{type:'state',state}); showPresentation(state); }
@@ -256,11 +258,19 @@ async function navigate(direction) {
   if (position) broadcast({...state,...position});
   return true;
 }
+function isNewlyVisible(previous, state, element, index) {
+  if (!previous || previous.frame !== state.frame) return true;
+  return state.step > previous.step && itemStep(element,index) > previous.step;
+}
 function showPresentation(state) {
-  if(!state?.active) { presentation?.remove(); presentation=null; stopAudio(); return; }
+  if(!state?.active) { presentation?.remove(); presentation=null; previousPresentation=null; previousPresentationSignature=null; stopAudio(); return; }
   const f=state.recap?.frames?.[state.frame]; if(!f)return;
+  const signature=JSON.stringify(state);
+  if (presentation && previousPresentationSignature === signature) return;
   if(!presentation) { presentation=document.createElement('div'); presentation.className='sr-presentation'; document.body.append(presentation); }
-  presentation.innerHTML=`<div class="sr-display"><div class="sr-stage">${f.elements.map((e,i) => ({e,i})).filter(({e,i}) => itemStep(e,i) <= state.step).map(({e,i}) => elementMarkup(e,i)).join('')}</div></div><div class="sr-controls">${game.user.isGM ? `<button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step === 0 ? 'Início' : `Passo ${state.step}`}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button>` : ''}<label class="sr-listener-volume">Seu volume <input type="range" min="0" max="100" value="${Math.round(localVolume*100)}" data-local-volume aria-label="Seu volume"><span data-local-value>${Math.round(localVolume*100)}%</span></label></div>`;
+  presentation.innerHTML=`<div class="sr-display"><div class="sr-stage">${f.elements.map((e,i) => ({e,i})).filter(({e,i}) => itemStep(e,i) <= state.step).map(({e,i}) => elementMarkup(e,i,false,false,isNewlyVisible(previousPresentation,state,e,i))).join('')}</div></div><div class="sr-controls">${game.user.isGM ? `<button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step === 0 ? 'Início' : `Passo ${state.step}`}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button>` : ''}<label class="sr-listener-volume">Seu volume <input type="range" min="0" max="100" value="${Math.round(localVolume*100)}" data-local-volume aria-label="Seu volume"><span data-local-value>${Math.round(localVolume*100)}%</span></label></div>`;
+  previousPresentation = {frame:state.frame, step:state.step};
+  previousPresentationSignature = signature;
   applyBackground(presentation.querySelector('.sr-stage'), f);
   presentation.querySelector('[data-prev]')?.addEventListener('click',()=>navigate(-1));
   presentation.querySelector('[data-next]')?.addEventListener('click',()=>navigate(1));
