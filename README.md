@@ -6,7 +6,7 @@ Protótipo de módulo para apresentações de recapitulação no Foundry VTT v14
 
 1. Copie este diretório para `Data/modules/session-recap` e reinicie o Foundry. Ative o módulo no mundo.
 2. O mestre abre **Session Recap**, cria e ordena quadros e adiciona textos ou imagens. Selecione um elemento para editar seu conteúdo e arraste-o dentro do quadro.
-3. Informe caminhos de arquivos disponíveis para todos os jogadores (como `imagens/arquivo.webp` e `audio/musica.ogg`) ou URLs acessíveis. Defina a música em cada quadro.
+3. Escolha uma cor de fundo e, se quiser, informe o caminho ou URL de uma imagem de fundo para cada quadro. A grade pontilhada aparece apenas no editor. Informe caminhos de arquivos disponíveis para todos os jogadores (como `imagens/arquivo.webp` e `audio/musica.ogg`) ou URLs acessíveis. Defina a música em cada quadro.
 4. Salve e apresente. Os elementos aparecem um a um na ordem da lista. Após o último elemento, o próximo avanço abre o quadro seguinte. O retrocesso percorre a sequência inversa.
 5. Os botões de apresentação e os atalhos avançam ou retrocedem; os atalhos podem ser alterados nas configurações de controles do Foundry. O mestre encerra a apresentação pelo botão correspondente.
 
