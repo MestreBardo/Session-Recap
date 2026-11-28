@@ -6,6 +6,19 @@ let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation,
 const copy = value => foundry.utils.deepClone(value);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const frame = () => draft.frames[frameIndex];
+const itemLabel = e => e.type === 'text' ? (e.content || 'Texto') : ({image:'Imagem',circle:'Círculo',rectangle:'Retângulo',speech:'Balão de fala'}[e.type] || 'Elemento');
+function createItem(type, x, y, step) {
+  const base = {type, x, y, step};
+  if (type === 'text') return {...base, content: 'Novo texto'};
+  if (type === 'image') return {...base, src: ''};
+  if (type === 'circle') return {...base, color:'#d6b98d', width:18, height:32};
+  if (type === 'rectangle') return {...base, color:'#d6b98d', width:25, height:20};
+  if (type === 'speech') return {...base, color:'#fff9ef', content:'Escreva aqui', width:25, height:20};
+  return null;
+}
+function resizedDimension(original, delta, canvasSize, offset) {
+  return Math.max(3, Math.min(Math.max(3, 100 - (Number(offset) || 0)), original + delta / canvasSize * 100));
+}
 const itemStep = (element, index) => Number.isInteger(element.step) && element.step >= 0 ? element.step : index + 1;
 const frameSteps = f => [...new Set([0, ...f.elements.map(itemStep)])].sort((a, b) => a - b);
 function nextPosition(frames, index, step, direction) {
@@ -72,15 +85,15 @@ function renderEditor() {
   const frameList = draft.frames.map((x, i) => `<div class="sr-frame-row"><button class="sr-frame-link" data-frame="${i}"><span class="sr-frame-number">${String(i + 1).padStart(2, '0')}</span><span>${escape(x.title || `Quadro ${i + 1}`)}</span></button><button data-move-frame="${i}" data-direction="-1" title="Mover quadro para cima">↑</button><button data-move-frame="${i}" data-direction="1" title="Mover quadro para baixo">↓</button></div>`).join('');
   const sequence = f.elements.map((element, index) => ({ element, index, step: itemStep(element, index) }))
     .sort((a, b) => a.step - b.step || a.index - b.index)
-    .map(({element:e, index:i, step}) => `<div class="sr-sequence-row"><button class="sr-sequence-item" data-select="${i}"><span>${step === 0 ? 'INÍCIO' : `PASSO ${step}`}</span> ${escape(e.type === 'text' ? e.content || 'Texto' : 'Imagem')}</button></div>`).join('');
+    .map(({element:e, index:i, step}) => `<div class="sr-sequence-row"><button class="sr-sequence-item" data-select="${i}"><span>${step === 0 ? 'INÍCIO' : `PASSO ${step}`}</span> ${escape(itemLabel(e))}</button></div>`).join('');
   let sidebar;
   if (panel === 'list') {
     sidebar = `<div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button>`;
   } else if (panel === 'frame') {
     sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Itens no mesmo passo aparecem juntos. Passo 0 aparece desde o início.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
   } else {
-    const isText = item.type === 'text';
-    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${isText ? 'Texto' : 'Imagem'}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>`}</div><div class="sr-item-step"><label>Quando aparece <input type="number" min="0" step="1" data-item-step value="${itemStep(item, selection)}"></label><small>0: já aparece no início. Itens com o mesmo número aparecem juntos.</small></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
+    const isText = item.type === 'text', isSpeech = item.type === 'speech', isImage = item.type === 'image', isShape = ['circle','rectangle','speech'].includes(item.type);
+    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${escape(itemLabel(item))}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText || isSpeech ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : isImage ? `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>` : ''}${isShape ? `<label>Cor <input type="color" data-item-color value="${escape(shapeColor(item))}"></label>` : ''}</div><div class="sr-item-step"><label>Quando aparece <input type="number" min="0" step="1" data-item-step value="${itemStep(item, selection)}"></label><small>0: já aparece no início. Itens com o mesmo número aparecem juntos.</small></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
   }
   const workspace = panel === 'list'
     ? `<div class="sr-overview"><div class="sr-section-label">SUA HISTÓRIA</div><h1>Momentos da última sessão</h1><p>Selecione um quadro para editar ou crie um novo.</p><div class="sr-frame-grid">${draft.frames.map((x,i) => `<button class="sr-frame-card" data-frame="${i}"><span class="sr-card-preview">✦</span><span class="sr-card-number">QUADRO ${String(i + 1).padStart(2,'0')}</span><strong>${escape(x.title || 'Sem título')}</strong><small>${x.elements.length} ${x.elements.length === 1 ? 'item' : 'itens'}</small></button>`).join('')}<button class="sr-new-card" data-action="add-frame"><span>＋</span>Novo quadro</button></div></div>`
@@ -96,8 +109,10 @@ function renderEditor() {
     if (!Number.isSafeInteger(value) || value < 0) { ui.notifications.warn('Use um número inteiro igual ou maior que zero.'); stepInput.value = itemStep(frame().elements[selection], selection); return; }
     frame().elements[selection].step = value; renderEditor();
   };
+  const colorInput = editor.querySelector('[data-item-color]');
+  if (colorInput) colorInput.onchange = () => { frame().elements[selection].color=colorInput.value; renderEditor(); };
   const input=editor.querySelector('[data-element-value]');
-  if(input) input.onchange=() => { const e=frame().elements[selection]; e[e.type==='text'?'content':'src']=input.value; renderEditor(); };
+  if(input) input.onchange=() => { const e=frame().elements[selection]; e.content=input.value; renderEditor(); };
   editor.querySelectorAll('[data-action]').forEach(b => b.onclick = async () => {
     switch(b.dataset.action) {
       case 'close': editor.remove(); editor=null; break;
@@ -126,8 +141,8 @@ function renderEditor() {
     const y=Math.max(0,Math.min(90,(event.clientY-rect.top)/rect.height*100));
     const menu=document.createElement('div'); menu.className='sr-context-menu';
     menu.style.left=`${Math.min(x,75)}%`; menu.style.top=`${Math.min(y,80)}%`;
-    menu.innerHTML='<span>ADICIONAR AO QUADRO</span><button type="button" data-add="text">＋ Texto</button><button type="button" data-add="image">＋ Imagem</button>';
-    menu.querySelectorAll('[data-add]').forEach(button => button.onclick=() => { const type=button.dataset.add, step=Math.max(...frameSteps(frame()))+1; frame().elements.push(type==='text' ? {type,content:'Novo texto',x,y,step} : {type,src:'',x,y,step}); selection=frame().elements.length-1; panel='item'; renderEditor(); });
+    menu.innerHTML='<span>ADICIONAR AO QUADRO</span><button type="button" data-add="text">＋ Texto</button><button type="button" data-add="image">＋ Imagem</button><button type="button" data-add="circle">● Círculo</button><button type="button" data-add="rectangle">■ Retângulo</button><button type="button" data-add="speech">◌ Balão de fala</button>';
+    menu.querySelectorAll('[data-add]').forEach(button => button.onclick=() => { const type=button.dataset.add, step=Math.max(...frameSteps(frame()))+1; const newItem=createItem(type,x,y,step); if (!newItem) return; frame().elements.push(newItem); selection=frame().elements.length-1; panel='item'; renderEditor(); });
     canvas.append(menu);
   });
   canvas.addEventListener('pointerdown', event => {
@@ -135,6 +150,20 @@ function renderEditor() {
     if (canvas.querySelector('.sr-context-menu')) { canvas.querySelector('.sr-context-menu').remove(); return; }
     if(panel==='item') { selection=-1; panel='frame'; renderEditor(); }
   });
+  canvas.querySelectorAll('[data-resize]').forEach(handle => handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault(); event.stopPropagation();
+    const node=handle.closest('[data-item]'), index=Number(node.dataset.item), selected=frame().elements[index];
+    const canvasRect=canvas.getBoundingClientRect(), itemRect=node.getBoundingClientRect();
+    const startX=event.clientX, startY=event.clientY, width=itemRect.width/canvasRect.width*100, height=itemRect.height/canvasRect.height*100;
+    handle.setPointerCapture(event.pointerId);
+    handle.onpointermove = e => {
+      selected.width=resizedDimension(width,e.clientX-startX,canvasRect.width,selected.x);
+      selected.height=resizedDimension(height,e.clientY-startY,canvasRect.height,selected.y);
+      node.style.width=`${selected.width}%`; node.style.height=`${selected.height}%`;
+    };
+    handle.onpointerup = () => { selection=index; panel='item'; renderEditor(); };
+  }));
   canvas.querySelectorAll('[data-item]').forEach(node => node.addEventListener('pointerdown', event => {
     if(event.button!==0) return;
     event.preventDefault(); const index=Number(node.dataset.item), selected=frame().elements[index], rect=canvas.getBoundingClientRect();
@@ -158,10 +187,18 @@ function applyBackground(target, f) {
   target.style.backgroundColor = validColor(f.backgroundColor);
   if (f.backgroundImage) target.style.backgroundImage = `url(${JSON.stringify(f.backgroundImage)})`;
 }
+function shapeColor(e) { return /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : (e.type === 'speech' ? '#fff9ef' : '#d6b98d'); }
 function elementMarkup(e,i,editable=false,selected=false) {
   const x=Math.max(0,Math.min(100,Number(e.x)||0)), y=Math.max(0,Math.min(100,Number(e.y)||0));
-  const content=e.type==='image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione um arquivo na lateral') : escape(e.content);
-  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%">${content}</div>`;
+  const shape=['circle','rectangle','speech'].includes(e.type);
+  const sized = shape || (e.type === 'image' && Number.isFinite(e.width) && Number.isFinite(e.height));
+  const width = Math.max(3,Math.min(100,Number(e.width)|| (e.type==='circle'?18:25)));
+  const height = Math.max(3,Math.min(100,Number(e.height)|| (e.type==='circle'?32:20)));
+  const sizeStyle = sized ? `width:${width}%;height:${height}%;` : '';
+  const colorStyle = shape ? `--sr-shape-color:${shapeColor(e)};` : '';
+  const content = e.type === 'image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione um arquivo na lateral') : e.type === 'speech' ? `<span>${escape(e.content || '')}</span>` : shape ? '' : escape(e.content);
+  const resize = editable && selected && (e.type === 'image' || shape) ? '<span class="sr-resize-handle" data-resize title="Arraste para redimensionar"></span>' : '';
+  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${sized?'sr-sized':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}">${content}${resize}</div>`;
 }
 async function save() { await game.settings.set(ID,'recap',copy(draft)); ui.notifications.info('Session Recap salvo.'); }
 async function broadcast(state) { if(!game.user.isGM)return; await game.settings.set(ID,'presentation',state); game.socket.emit(CHANNEL,{type:'state',state}); showPresentation(state); }
