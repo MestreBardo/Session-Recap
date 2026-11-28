@@ -2,7 +2,7 @@ const ID = 'session-recap';
 const CHANNEL = `module.${ID}`;
 const emptyFrame = () => ({ title: 'Novo quadro', music: '', backgroundColor: '#211e2a', backgroundImage: '', elements: [] });
 const emptyRecap = () => ({ frames: [emptyFrame()] });
-let draft, frameIndex = 0, selection = -1, editor, presentation, audio;
+let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation, audio;
 const copy = value => foundry.utils.deepClone(value);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const frame = () => draft.frames[frameIndex];
@@ -44,50 +44,76 @@ function openEditor() {
   if (!game.user.isGM) return;
   draft = copy(game.settings.get(ID, 'recap'));
   if (!Array.isArray(draft.frames) || !draft.frames.length) draft = emptyRecap();
-  frameIndex = 0; selection = -1;
+  frameIndex = 0; selection = -1; panel = 'list';
   editor?.remove(); editor = document.createElement('section');
   editor.className = 'sr-editor'; document.body.append(editor); renderEditor();
 }
 
 function renderEditor() {
   const f = frame();
-  editor.innerHTML = `<header><div class="sr-brand"><span class="sr-brand-icon">✦</span><div><strong>Session Recap</strong><small>ESTÚDIO DE HISTÓRIAS</small></div></div><button class="sr-close" data-action="close" title="Fechar">✕</button></header>
-    <div class="sr-work"><aside><div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-row"><strong>Quadros</strong><button data-action="add-frame" title="Adicionar quadro">+</button></div>
-    ${draft.frames.map((x,i) => `<div class="sr-row"><button class="${i===frameIndex?'active':''}" data-frame="${i}">${escape(x.title || `Quadro ${i+1}`)}</button><button data-move-frame="${i}" data-direction="-1" title="Mover para cima">↑</button><button data-move-frame="${i}" data-direction="1" title="Mover para baixo">↓</button></div>`).join('')}
-    <button data-action="delete-frame">Excluir quadro</button></aside>
-    <main><div class="sr-section-label">CONFIGURAÇÕES DO QUADRO</div><div class="sr-settings"><label>Título <input data-field="title" value="${escape(f.title)}"></label><label>Música <input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL do áudio"></label><label class="sr-color-field">Cor de fundo <input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><label>Imagem de fundo <input data-field="backgroundImage" value="${escape(f.backgroundImage || '')}" placeholder="Caminho ou URL da imagem"></label></div>
-    <div class="sr-toolbar"><div><button data-action="add-text">＋ Texto</button><button data-action="add-image">＋ Imagem</button></div><span>Arraste os elementos para compor a cena</span></div>
-    <div class="sr-canvas">${f.elements.map((e,i) => elementMarkup(e,i,true)).join('')}${!f.elements.length ? '<div class="sr-empty"><span>✦</span><strong>Uma história começa aqui</strong><small>Adicione texto ou imagens para criar seu quadro.</small></div>' : ''}</div>
-    <div class="sr-elements"><div class="sr-section-label">SEQUÊNCIA DA CENA</div><strong>Ordem de aparição</strong>${f.elements.map((e,i) => `<div class="sr-row"><button data-select="${i}">${i+1}. ${escape(e.type === 'text' ? e.content : e.src || 'Imagem')}</button><button data-move-element="${i}" data-direction="-1">↑</button><button data-move-element="${i}" data-direction="1">↓</button><button data-delete-element="${i}">✕</button></div>`).join('') || '<p class="sr-hint">Os elementos aparecerão aqui na ordem em que serão revelados.</p>'}</div>
-    ${selection >= 0 && f.elements[selection] ? `<label>${f.elements[selection].type === 'text' ? 'Texto' : 'Caminho ou URL da imagem'} <input data-element-value value="${escape(f.elements[selection].type === 'text' ? f.elements[selection].content : f.elements[selection].src)}"></label>` : ''}
-    </main></div><footer><button data-action="save">Salvar</button><button data-action="present">Salvar e apresentar</button><button data-action="stop">Encerrar apresentação</button></footer>`;
-  editor.querySelectorAll('[data-frame]').forEach(b => b.onclick = () => { frameIndex = Number(b.dataset.frame); selection = -1; renderEditor(); });
-  editor.querySelectorAll('[data-field]').forEach(input => input.onchange = () => { frame()[input.dataset.field] = input.value; renderEditor(); });
+  const item = f.elements[selection];
+  if (panel === 'item' && !item) { panel = 'frame'; selection = -1; }
+  const frameList = draft.frames.map((x, i) => `<div class="sr-frame-row"><button class="sr-frame-link" data-frame="${i}"><span class="sr-frame-number">${String(i + 1).padStart(2, '0')}</span><span>${escape(x.title || `Quadro ${i + 1}`)}</span></button><button data-move-frame="${i}" data-direction="-1" title="Mover quadro para cima">↑</button><button data-move-frame="${i}" data-direction="1" title="Mover quadro para baixo">↓</button></div>`).join('');
+  const sequence = f.elements.map((e, i) => `<div class="sr-sequence-row"><button class="sr-sequence-item" data-select="${i}"><span>${i + 1}</span> ${escape(e.type === 'text' ? e.content || 'Texto' : 'Imagem')}</button><button data-move-element="${i}" data-direction="-1" title="Antecipar">↑</button><button data-move-element="${i}" data-direction="1" title="Atrasar">↓</button></div>`).join('');
+  let sidebar;
+  if (panel === 'list') {
+    sidebar = `<div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button>`;
+  } else if (panel === 'frame') {
+    sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><label>Imagem de fundo<input data-field="backgroundImage" value="${escape(f.backgroundImage || '')}" placeholder="Caminho ou URL"></label><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Cada item aparece em um passo.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
+  } else {
+    const isText = item.type === 'text';
+    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${isText ? 'Texto' : 'Imagem'}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields"><label>${isText ? 'Conteúdo' : 'Caminho ou URL da imagem'}${isText ? `<textarea data-element-value rows="5">${escape(item.content || '')}</textarea>` : `<input data-element-value value="${escape(item.src || '')}" placeholder="images/exemplo.webp">`}</label></div><div class="sr-item-step">Aparece no passo <strong>${selection + 1}</strong></div><div class="sr-row"><button data-move-element="${selection}" data-direction="-1">↑ Aparecer antes</button><button data-move-element="${selection}" data-direction="1">↓ Depois</button></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
+  }
+  const workspace = panel === 'list'
+    ? `<div class="sr-overview"><div class="sr-section-label">SUA HISTÓRIA</div><h1>Momentos da última sessão</h1><p>Selecione um quadro para editar ou crie um novo.</p><div class="sr-frame-grid">${draft.frames.map((x,i) => `<button class="sr-frame-card" data-frame="${i}"><span class="sr-card-preview">✦</span><span class="sr-card-number">QUADRO ${String(i + 1).padStart(2,'0')}</span><strong>${escape(x.title || 'Sem título')}</strong><small>${x.elements.length} ${x.elements.length === 1 ? 'item' : 'itens'}</small></button>`).join('')}<button class="sr-new-card" data-action="add-frame"><span>＋</span>Novo quadro</button></div></div>`
+    : `<div class="sr-workspace-header"><div><div class="sr-section-label">EDITANDO QUADRO ${String(frameIndex+1).padStart(2,'0')}</div><h1>${escape(f.title || 'Sem título')}</h1></div><span>Clique com o botão direito para adicionar · Arraste para posicionar</span></div><div class="sr-canvas" tabindex="0" aria-label="Quadro: clique com o botão direito para adicionar texto ou imagem">${f.elements.map((e,i) => elementMarkup(e,i,true, i === selection)).join('')}${!f.elements.length ? '<div class="sr-empty"><span>✦</span><strong>Seu quadro está vazio</strong><small>Clique com o botão direito para adicionar texto ou imagem.</small></div>' : ''}</div>`;
+  editor.innerHTML = `<header><div class="sr-brand"><span class="sr-brand-icon">✦</span><div><strong>Session Recap</strong><small>ESTÚDIO DE HISTÓRIAS</small></div></div><button class="sr-close" data-action="close" title="Fechar">✕</button></header><div class="sr-work"><aside>${sidebar}</aside><main>${workspace}</main></div><footer><button data-action="stop">Encerrar apresentação</button><div><button data-action="save">Salvar</button><button data-action="present">Salvar e apresentar</button></div></footer>`;
+  editor.querySelectorAll('[data-frame]').forEach(b => b.onclick = () => { frameIndex=Number(b.dataset.frame); selection=-1; panel='frame'; renderEditor(); });
+  editor.querySelectorAll('[data-field]').forEach(input => input.onchange = () => { frame()[input.dataset.field]=input.value; renderEditor(); });
   editor.querySelectorAll('[data-move-frame]').forEach(b => b.onclick = () => { const from=Number(b.dataset.moveFrame), to=from+Number(b.dataset.direction); if(to<0||to>=draft.frames.length)return; [draft.frames[from],draft.frames[to]]=[draft.frames[to],draft.frames[from]]; if(frameIndex===from)frameIndex=to; else if(frameIndex===to)frameIndex=from; renderEditor(); });
-  editor.querySelectorAll('[data-select]').forEach(b => b.onclick = () => { selection=Number(b.dataset.select); renderEditor(); });
-  editor.querySelectorAll('[data-move-element]').forEach(b => b.onclick = () => { const from=Number(b.dataset.moveElement),to=from+Number(b.dataset.direction),list=frame().elements; if(to<0||to>=list.length)return; [list[from],list[to]]=[list[to],list[from]]; selection=to; renderEditor(); });
-  editor.querySelectorAll('[data-delete-element]').forEach(b => b.onclick = () => { frame().elements.splice(Number(b.dataset.deleteElement),1); selection=-1; renderEditor(); });
-  const input = editor.querySelector('[data-element-value]');
-  if(input) input.onchange = () => { const e=frame().elements[selection]; e[e.type==='text'?'content':'src']=input.value; renderEditor(); };
+  editor.querySelectorAll('[data-select]').forEach(b => b.onclick = () => { selection=Number(b.dataset.select); panel='item'; renderEditor(); });
+  editor.querySelectorAll('[data-move-element]').forEach(b => b.onclick = () => { const from=Number(b.dataset.moveElement),to=from+Number(b.dataset.direction),list=frame().elements; if(to<0||to>=list.length)return; [list[from],list[to]]=[list[to],list[from]]; if(panel==='item') selection=to; renderEditor(); });
+  const input=editor.querySelector('[data-element-value]');
+  if(input) input.onchange=() => { const e=frame().elements[selection]; e[e.type==='text'?'content':'src']=input.value; renderEditor(); };
   editor.querySelectorAll('[data-action]').forEach(b => b.onclick = async () => {
     switch(b.dataset.action) {
       case 'close': editor.remove(); editor=null; break;
-      case 'add-frame': draft.frames.push(emptyFrame()); frameIndex=draft.frames.length-1; selection=-1; renderEditor(); break;
-      case 'delete-frame': if(draft.frames.length===1) { ui.notifications.warn('É necessário manter ao menos um quadro.'); return; } draft.frames.splice(frameIndex,1); frameIndex=Math.min(frameIndex,draft.frames.length-1); selection=-1; renderEditor(); break;
-      case 'add-text': frame().elements.push({type:'text',content:'Novo texto',x:10,y:10}); selection=frame().elements.length-1; renderEditor(); break;
-      case 'add-image': frame().elements.push({type:'image',src:'',x:20,y:20}); selection=frame().elements.length-1; renderEditor(); break;
+      case 'back-list': panel='list'; selection=-1; renderEditor(); break;
+      case 'back-frame': panel='frame'; selection=-1; renderEditor(); break;
+      case 'add-frame': draft.frames.push(emptyFrame()); frameIndex=draft.frames.length-1; selection=-1; panel='frame'; renderEditor(); break;
+      case 'delete-frame': if(draft.frames.length===1) { ui.notifications.warn('É necessário manter ao menos um quadro.'); return; } draft.frames.splice(frameIndex,1); frameIndex=Math.min(frameIndex,draft.frames.length-1); selection=-1; panel='list'; renderEditor(); break;
+      case 'delete-item': frame().elements.splice(selection,1); selection=-1; panel='frame'; renderEditor(); break;
       case 'save': await save(); break;
-      case 'present': await save(); await broadcast({active:true, recap:copy(draft), frame:0, step:0}); break;
+      case 'present': await save(); await broadcast({active:true,recap:copy(draft),frame:0,step:0}); break;
       case 'stop': await broadcast({active:false}); break;
     }
   });
   const canvas=editor.querySelector('.sr-canvas');
+  if (!canvas) return;
   applyBackground(canvas, f);
+  canvas.addEventListener('contextmenu', event => {
+    event.preventDefault();
+    canvas.querySelector('.sr-context-menu')?.remove();
+    const rect=canvas.getBoundingClientRect();
+    const x=Math.max(0,Math.min(90,(event.clientX-rect.left)/rect.width*100));
+    const y=Math.max(0,Math.min(90,(event.clientY-rect.top)/rect.height*100));
+    const menu=document.createElement('div'); menu.className='sr-context-menu';
+    menu.style.left=`${Math.min(x,75)}%`; menu.style.top=`${Math.min(y,80)}%`;
+    menu.innerHTML='<span>ADICIONAR AO QUADRO</span><button type="button" data-add="text">＋ Texto</button><button type="button" data-add="image">＋ Imagem</button>';
+    menu.querySelectorAll('[data-add]').forEach(button => button.onclick=() => { const type=button.dataset.add; frame().elements.push(type==='text' ? {type,content:'Novo texto',x,y} : {type,src:'',x,y}); selection=frame().elements.length-1; panel='item'; renderEditor(); });
+    canvas.append(menu);
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('.sr-context-menu, [data-item]')) return;
+    if (canvas.querySelector('.sr-context-menu')) { canvas.querySelector('.sr-context-menu').remove(); return; }
+    if(panel==='item') { selection=-1; panel='frame'; renderEditor(); }
+  });
   canvas.querySelectorAll('[data-item]').forEach(node => node.addEventListener('pointerdown', event => {
-    event.preventDefault(); const index=Number(node.dataset.item), item=frame().elements[index], rect=canvas.getBoundingClientRect();
-    const startX=event.clientX, startY=event.clientY, x=item.x, y=item.y; node.setPointerCapture(event.pointerId);
-    node.onpointermove = e => { item.x=Math.max(0,Math.min(90,x+(e.clientX-startX)/rect.width*100)); item.y=Math.max(0,Math.min(90,y+(e.clientY-startY)/rect.height*100)); node.style.left=`${item.x}%`; node.style.top=`${item.y}%`; };
-    node.onpointerup = () => { selection=index; renderEditor(); };
+    if(event.button!==0) return;
+    event.preventDefault(); const index=Number(node.dataset.item), selected=frame().elements[index], rect=canvas.getBoundingClientRect();
+    const startX=event.clientX,startY=event.clientY,x=selected.x,y=selected.y; node.setPointerCapture(event.pointerId);
+    node.onpointermove = e => { selected.x=Math.max(0,Math.min(90,x+(e.clientX-startX)/rect.width*100)); selected.y=Math.max(0,Math.min(90,y+(e.clientY-startY)/rect.height*100)); node.style.left=`${selected.x}%`; node.style.top=`${selected.y}%`; };
+    node.onpointerup = () => { selection=index; panel='item'; renderEditor(); };
   }));
 }
 function validColor(value) { return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#211e2a'; }
@@ -95,10 +121,10 @@ function applyBackground(target, f) {
   target.style.backgroundColor = validColor(f.backgroundColor);
   if (f.backgroundImage) target.style.backgroundImage = `url(${JSON.stringify(f.backgroundImage)})`;
 }
-function elementMarkup(e,i,editable=false) {
+function elementMarkup(e,i,editable=false,selected=false) {
   const x=Math.max(0,Math.min(100,Number(e.x)||0)), y=Math.max(0,Math.min(100,Number(e.y)||0));
   const content=e.type==='image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione e informe o caminho') : escape(e.content);
-  return `<div class="sr-item ${editable?'editable':''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%">${content}</div>`;
+  return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%">${content}</div>`;
 }
 async function save() { await game.settings.set(ID,'recap',copy(draft)); ui.notifications.info('Session Recap salvo.'); }
 async function broadcast(state) { if(!game.user.isGM)return; await game.settings.set(ID,'presentation',state); game.socket.emit(CHANNEL,{type:'state',state}); showPresentation(state); }
