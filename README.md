@@ -1,11 +1,17 @@
 # Session Recap
 
-Módulo para o Foundry Virtual Tabletop v14 voltado à recapitulação de sessões de RPG.
+Protótipo de módulo para apresentações de recapitulação no Foundry VTT v14. Ainda não foi testado em uma instalação do Foundry.
 
-## Estado do projeto
+## Uso
 
-A estrutura inicial contém o manifesto do módulo. As funcionalidades de recapitulação ainda serão definidas e implementadas.
+1. Copie este diretório para `Data/modules/session-recap` e reinicie o Foundry. Ative o módulo no mundo.
+2. O mestre abre **Session Recap**, cria e ordena quadros e adiciona textos ou imagens. Selecione um elemento para editar seu conteúdo e arraste-o dentro do quadro.
+3. Informe caminhos de arquivos disponíveis para todos os jogadores (como `imagens/arquivo.webp` e `audio/musica.ogg`) ou URLs acessíveis. Defina a música em cada quadro.
+4. Salve e apresente. Os elementos aparecem um a um na ordem da lista. Após o último elemento, o próximo avanço abre o quadro seguinte. O retrocesso percorre a sequência inversa.
+5. Os botões de apresentação e os atalhos avançam ou retrocedem; os atalhos podem ser alterados nas configurações de controles do Foundry. O mestre encerra a apresentação pelo botão correspondente.
 
-## Instalação para desenvolvimento
+Todos os jogadores conectados recebem a apresentação. Um jogador que entrar durante a apresentação recebe o último estado salvo. Navegadores podem exigir que cada jogador clique em **Ativar áudio** para permitir a reprodução. As mídias precisam estar acessíveis aos jogadores.
 
-Coloque os arquivos deste repositório na pasta `Data/modules/session-recap` da sua instalação do Foundry VTT. Reinicie o Foundry e ative **Session Recap** no gerenciamento de módulos do mundo.
+## Limitações atuais
+
+Protótipo inicial: uma apresentação por mundo, imagens por caminho/URL, sem redimensionamento visual ou seleção de arquivos. A integração com Foundry v14 e a sincronização entre vários clientes precisam de testes reais. Não há instalação automática nem pacote de distribuição nesta versão.
