@@ -6,6 +6,21 @@ let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation,
 const copy = value => foundry.utils.deepClone(value);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const frame = () => draft.frames[frameIndex];
+const itemStep = (element, index) => Number.isInteger(element.step) && element.step >= 0 ? element.step : index + 1;
+const frameSteps = f => [...new Set([0, ...f.elements.map(itemStep)])].sort((a, b) => a - b);
+function nextPosition(frames, index, step, direction) {
+  const steps = frameSteps(frames[index]);
+  if (direction > 0) {
+    const next = steps.find(value => value > step);
+    if (next !== undefined) return { frame: index, step: next };
+    return index + 1 < frames.length ? { frame: index + 1, step: 0 } : null;
+  }
+  const previous = steps.filter(value => value < step).pop();
+  if (previous !== undefined) return { frame: index, step: previous };
+  if (index === 0) return null;
+  const priorSteps = frameSteps(frames[index - 1]);
+  return { frame: index - 1, step: priorSteps[priorSteps.length - 1] };
+}
 
 Hooks.once('init', () => {
   game.settings.register(ID, 'recap', { scope: 'world', config: false, type: Object, default: emptyRecap() });
@@ -44,6 +59,7 @@ function openEditor() {
   if (!game.user.isGM) return;
   draft = copy(game.settings.get(ID, 'recap'));
   if (!Array.isArray(draft.frames) || !draft.frames.length) draft = emptyRecap();
+  for (const f of draft.frames) f.elements.forEach((element, index) => { element.step = itemStep(element, index); });
   frameIndex = 0; selection = -1; panel = 'list';
   editor?.remove(); editor = document.createElement('section');
   editor.className = 'sr-editor'; document.body.append(editor); renderEditor();
@@ -54,15 +70,17 @@ function renderEditor() {
   const item = f.elements[selection];
   if (panel === 'item' && !item) { panel = 'frame'; selection = -1; }
   const frameList = draft.frames.map((x, i) => `<div class="sr-frame-row"><button class="sr-frame-link" data-frame="${i}"><span class="sr-frame-number">${String(i + 1).padStart(2, '0')}</span><span>${escape(x.title || `Quadro ${i + 1}`)}</span></button><button data-move-frame="${i}" data-direction="-1" title="Mover quadro para cima">↑</button><button data-move-frame="${i}" data-direction="1" title="Mover quadro para baixo">↓</button></div>`).join('');
-  const sequence = f.elements.map((e, i) => `<div class="sr-sequence-row"><button class="sr-sequence-item" data-select="${i}"><span>${i + 1}</span> ${escape(e.type === 'text' ? e.content || 'Texto' : 'Imagem')}</button><button data-move-element="${i}" data-direction="-1" title="Antecipar">↑</button><button data-move-element="${i}" data-direction="1" title="Atrasar">↓</button></div>`).join('');
+  const sequence = f.elements.map((element, index) => ({ element, index, step: itemStep(element, index) }))
+    .sort((a, b) => a.step - b.step || a.index - b.index)
+    .map(({element:e, index:i, step}) => `<div class="sr-sequence-row"><button class="sr-sequence-item" data-select="${i}"><span>${step === 0 ? 'INÍCIO' : `PASSO ${step}`}</span> ${escape(e.type === 'text' ? e.content || 'Texto' : 'Imagem')}</button></div>`).join('');
   let sidebar;
   if (panel === 'list') {
     sidebar = `<div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button>`;
   } else if (panel === 'frame') {
-    sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Cada item aparece em um passo.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
+    sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Itens no mesmo passo aparecem juntos. Passo 0 aparece desde o início.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
   } else {
     const isText = item.type === 'text';
-    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${isText ? 'Texto' : 'Imagem'}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>`}</div><div class="sr-item-step">Aparece no passo <strong>${selection + 1}</strong></div><div class="sr-row"><button data-move-element="${selection}" data-direction="-1">↑ Aparecer antes</button><button data-move-element="${selection}" data-direction="1">↓ Depois</button></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
+    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${isText ? 'Texto' : 'Imagem'}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>`}</div><div class="sr-item-step"><label>Quando aparece <input type="number" min="0" step="1" data-item-step value="${itemStep(item, selection)}"></label><small>0: já aparece no início. Itens com o mesmo número aparecem juntos.</small></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
   }
   const workspace = panel === 'list'
     ? `<div class="sr-overview"><div class="sr-section-label">SUA HISTÓRIA</div><h1>Momentos da última sessão</h1><p>Selecione um quadro para editar ou crie um novo.</p><div class="sr-frame-grid">${draft.frames.map((x,i) => `<button class="sr-frame-card" data-frame="${i}"><span class="sr-card-preview">✦</span><span class="sr-card-number">QUADRO ${String(i + 1).padStart(2,'0')}</span><strong>${escape(x.title || 'Sem título')}</strong><small>${x.elements.length} ${x.elements.length === 1 ? 'item' : 'itens'}</small></button>`).join('')}<button class="sr-new-card" data-action="add-frame"><span>＋</span>Novo quadro</button></div></div>`
@@ -72,7 +90,12 @@ function renderEditor() {
   editor.querySelectorAll('[data-field]').forEach(input => input.onchange = () => { frame()[input.dataset.field]=input.value; renderEditor(); });
   editor.querySelectorAll('[data-move-frame]').forEach(b => b.onclick = () => { const from=Number(b.dataset.moveFrame), to=from+Number(b.dataset.direction); if(to<0||to>=draft.frames.length)return; [draft.frames[from],draft.frames[to]]=[draft.frames[to],draft.frames[from]]; if(frameIndex===from)frameIndex=to; else if(frameIndex===to)frameIndex=from; renderEditor(); });
   editor.querySelectorAll('[data-select]').forEach(b => b.onclick = () => { selection=Number(b.dataset.select); panel='item'; renderEditor(); });
-  editor.querySelectorAll('[data-move-element]').forEach(b => b.onclick = () => { const from=Number(b.dataset.moveElement),to=from+Number(b.dataset.direction),list=frame().elements; if(to<0||to>=list.length)return; [list[from],list[to]]=[list[to],list[from]]; if(panel==='item') selection=to; renderEditor(); });
+  const stepInput = editor.querySelector('[data-item-step]');
+  if (stepInput) stepInput.onchange = () => {
+    const value = stepInput.valueAsNumber;
+    if (!Number.isSafeInteger(value) || value < 0) { ui.notifications.warn('Use um número inteiro igual ou maior que zero.'); stepInput.value = itemStep(frame().elements[selection], selection); return; }
+    frame().elements[selection].step = value; renderEditor();
+  };
   const input=editor.querySelector('[data-element-value]');
   if(input) input.onchange=() => { const e=frame().elements[selection]; e[e.type==='text'?'content':'src']=input.value; renderEditor(); };
   editor.querySelectorAll('[data-action]').forEach(b => b.onclick = async () => {
@@ -104,7 +127,7 @@ function renderEditor() {
     const menu=document.createElement('div'); menu.className='sr-context-menu';
     menu.style.left=`${Math.min(x,75)}%`; menu.style.top=`${Math.min(y,80)}%`;
     menu.innerHTML='<span>ADICIONAR AO QUADRO</span><button type="button" data-add="text">＋ Texto</button><button type="button" data-add="image">＋ Imagem</button>';
-    menu.querySelectorAll('[data-add]').forEach(button => button.onclick=() => { const type=button.dataset.add; frame().elements.push(type==='text' ? {type,content:'Novo texto',x,y} : {type,src:'',x,y}); selection=frame().elements.length-1; panel='item'; renderEditor(); });
+    menu.querySelectorAll('[data-add]').forEach(button => button.onclick=() => { const type=button.dataset.add, step=Math.max(...frameSteps(frame()))+1; frame().elements.push(type==='text' ? {type,content:'Novo texto',x,y,step} : {type,src:'',x,y,step}); selection=frame().elements.length-1; panel='item'; renderEditor(); });
     canvas.append(menu);
   });
   canvas.addEventListener('pointerdown', event => {
@@ -145,16 +168,16 @@ async function broadcast(state) { if(!game.user.isGM)return; await game.settings
 async function navigate(direction) {
   if(!game.user.isGM || editor?.contains(document.activeElement) && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return false;
   const state=copy(game.settings.get(ID,'presentation')); if(!state.active || !state.recap?.frames?.length) return false;
-  const frames=state.recap.frames; let {frame: index, step}=state;
-  if(direction>0) { if(step<frames[index].elements.length) step++; else if(index<frames.length-1) {index++;step=0;} else return true; }
-  else { if(step>0) step--; else if(index>0) {index--;step=frames[index].elements.length;} else return true; }
-  broadcast({...state,frame:index,step}); return true;
+  const frames=state.recap.frames;
+  const position=nextPosition(frames, state.frame, state.step, direction);
+  if (position) broadcast({...state,...position});
+  return true;
 }
 function showPresentation(state) {
   if(!state?.active) { presentation?.remove(); presentation=null; stopAudio(); return; }
   const f=state.recap?.frames?.[state.frame]; if(!f)return;
   if(!presentation) { presentation=document.createElement('div'); presentation.className='sr-presentation'; document.body.append(presentation); }
-  presentation.innerHTML=`<div class="sr-stage">${f.elements.slice(0,state.step).map((e,i)=>elementMarkup(e,i)).join('')}</div>${game.user.isGM?`<div class="sr-controls"><button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step}/${f.elements.length}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button></div>`:''}`;
+  presentation.innerHTML=`<div class="sr-stage">${f.elements.map((e,i) => ({e,i})).filter(({e,i}) => itemStep(e,i) <= state.step).map(({e,i}) => elementMarkup(e,i)).join('')}</div>${game.user.isGM?`<div class="sr-controls"><button data-prev>← Anterior</button><span>${escape(f.title)} · ${state.step === 0 ? 'Início' : `Passo ${state.step}`}</span><button data-next>Próximo →</button><button data-stop>Encerrar</button></div>`:''}`;
   applyBackground(presentation.querySelector('.sr-stage'), f);
   presentation.querySelector('[data-prev]')?.addEventListener('click',()=>navigate(-1));
   presentation.querySelector('[data-next]')?.addEventListener('click',()=>navigate(1));
