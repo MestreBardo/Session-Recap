@@ -85,3 +85,15 @@
 /* Older images without saved dimensions must scale with the frame, not the viewport. */
 .sr-item.sr-image:not(.sr-sized) { width: 20%; min-width: 0; max-width: none; }
 .sr-item.sr-image:not(.sr-sized) > img { display: block; width: 100%; height: auto; max-width: none; max-height: none; }
+/* Presentation controls must stay clickable above every item in the frame. */
+.sr-presentation { isolation: isolate; }
+.sr-presentation .sr-stage { z-index: 0; }
+.sr-presentation .sr-controls { z-index: 2; }
+.sr-presentation .sr-audio { z-index: 3; }
+/* Reserve a separate footer for the GM; fit the 16:9 frame into the rest. */
+.sr-presentation { --sr-footer-height: 0px; flex-direction: column; align-items: stretch; }
+.sr-presentation.sr-presenter { --sr-footer-height: 64px; }
+.sr-display { display: flex; align-items: center; justify-content: center; flex: 1 1 auto; min-height: 0; width: 100%; overflow: hidden; }
+.sr-presentation .sr-stage { flex: none; width: min(100vw, 177.7778vh); max-width: 100%; max-height: 100%; }
+.sr-presentation.sr-presenter .sr-stage { width: min(100vw, calc(177.7778vh - 113.7778px)); }
+.sr-presentation .sr-controls { position: static; flex: 0 0 var(--sr-footer-height); width: 100%; justify-content: center; box-sizing: border-box; border-radius: 0; background: #211b24; }
