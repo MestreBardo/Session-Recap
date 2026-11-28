@@ -14,4 +14,4 @@ Todos os jogadores conectados recebem a apresentação. Um jogador que entrar du
 
 ## Limitações atuais
 
-Protótipo inicial: uma apresentação por mundo, . A integração com Foundry v14 e a sincronização entre vários clientes precisam de testes reais. O manifesto da release permite instalar e atualizar o módulo pelo Foundry.
+Protótipo inicial: uma apresentação por mundo. A integração com Foundry v14 e a sincronização entre vários clientes precisam de testes reais. O manifesto da release permite instalar e atualizar o módulo pelo Foundry.
