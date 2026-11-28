@@ -16,4 +16,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1.5 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.5' --notes 'Editor contextual: lista de quadros, configurações do quadro e do item, com adição pelo botão direito. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
+          gh release create v0.1.6 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.6' --notes 'Selecione imagens para itens e fundos usando a biblioteca de arquivos do Foundry. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
