@@ -4,7 +4,6 @@
   "description": "Um módulo para recapitular sessões de RPG no Foundry Virtual Tabletop.",
   "version": "0.1.0",
   "compatibility": {
-    "minimum": "14",
-    "verified": "14"
+    "minimum": "14"
   }
 }
