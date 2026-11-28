@@ -1,0 +1,19 @@
+name: Initial prerelease
+on:
+  push:
+    branches: [feature/primeira-apresentacao]
+    paths: [.github/workflows/prerelease.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package module
+        run: zip -r session-recap.zip module.json scripts styles README.md
+      - name: Create prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0-alpha --target "$GITHUB_SHA" --prerelease --title 'Session Recap v0.1.0-alpha' --notes 'Protótipo para Foundry VTT v14. Ainda não testado em uma instalação real do Foundry; a sincronização e o áudio precisam de validação.' session-recap.zip
