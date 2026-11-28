@@ -6,7 +6,7 @@ Protótipo de módulo para apresentações de recapitulação no Foundry VTT v14
 
 1. Copie este diretório para `Data/modules/session-recap` e reinicie o Foundry. Ative o módulo no mundo.
 2. O mestre abre a aba **Scenes / Cenas** na barra lateral e clica em **Session Recap**, cria e ordena quadros. Abra um quadro e clique com o botão direito sobre ele para adicionar texto ou imagem. Ao selecionar um item, suas configurações aparecem na lateral; arraste-o para mudar sua posição. Use os botões de voltar na lateral para retornar às configurações do quadro ou à lista.
-3. Escolha uma cor de fundo e, se quiser, informe o caminho ou URL de uma imagem de fundo para cada quadro. A grade pontilhada aparece apenas no editor. Informe caminhos de arquivos disponíveis para todos os jogadores (como `imagens/arquivo.webp` e `audio/musica.ogg`) ou URLs acessíveis. Defina a música em cada quadro.
+3. Escolha uma cor de fundo e, se quiser, selecione uma imagem de fundo na biblioteca de arquivos do Foundry. Para um item de imagem, selecione o arquivo nas configurações do item. A grade pontilhada aparece apenas no editor. Informe caminhos de arquivos disponíveis para todos os jogadores (como `imagens/arquivo.webp` e `audio/musica.ogg`) ou URLs acessíveis. Defina a música em cada quadro.
 4. Salve e apresente. Os elementos aparecem um a um na ordem da lista. Após o último elemento, o próximo avanço abre o quadro seguinte. O retrocesso percorre a sequência inversa.
 5. Os botões de apresentação e os atalhos avançam ou retrocedem; os atalhos podem ser alterados nas configurações de controles do Foundry. O mestre encerra a apresentação pelo botão correspondente.
 
@@ -14,4 +14,4 @@ Todos os jogadores conectados recebem a apresentação. Um jogador que entrar du
 
 ## Limitações atuais
 
-Protótipo inicial: uma apresentação por mundo, imagens por caminho/URL, sem redimensionamento visual ou seleção de arquivos. A integração com Foundry v14 e a sincronização entre vários clientes precisam de testes reais. O manifesto da release permite instalar e atualizar o módulo pelo Foundry.
+Protótipo inicial: uma apresentação por mundo, sem redimensionamento visual. A integração com Foundry v14 e a sincronização entre vários clientes precisam de testes reais. O manifesto da release permite instalar e atualizar o módulo pelo Foundry.
