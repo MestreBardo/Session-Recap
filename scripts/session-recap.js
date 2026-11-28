@@ -59,10 +59,10 @@ function renderEditor() {
   if (panel === 'list') {
     sidebar = `<div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button>`;
   } else if (panel === 'frame') {
-    sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><label>Imagem de fundo<input data-field="backgroundImage" value="${escape(f.backgroundImage || '')}" placeholder="Caminho ou URL"></label><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Cada item aparece em um passo.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
+    sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div><label>Música<input data-field="music" value="${escape(f.music)}" placeholder="Caminho ou URL"></label></div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Cada item aparece em um passo.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
   } else {
     const isText = item.type === 'text';
-    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${isText ? 'Texto' : 'Imagem'}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields"><label>${isText ? 'Conteúdo' : 'Caminho ou URL da imagem'}${isText ? `<textarea data-element-value rows="5">${escape(item.content || '')}</textarea>` : `<input data-element-value value="${escape(item.src || '')}" placeholder="images/exemplo.webp">`}</label></div><div class="sr-item-step">Aparece no passo <strong>${selection + 1}</strong></div><div class="sr-row"><button data-move-element="${selection}" data-direction="-1">↑ Aparecer antes</button><button data-move-element="${selection}" data-direction="1">↓ Depois</button></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
+    sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${isText ? 'Texto' : 'Imagem'}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>`}</div><div class="sr-item-step">Aparece no passo <strong>${selection + 1}</strong></div><div class="sr-row"><button data-move-element="${selection}" data-direction="-1">↑ Aparecer antes</button><button data-move-element="${selection}" data-direction="1">↓ Depois</button></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
   }
   const workspace = panel === 'list'
     ? `<div class="sr-overview"><div class="sr-section-label">SUA HISTÓRIA</div><h1>Momentos da última sessão</h1><p>Selecione um quadro para editar ou crie um novo.</p><div class="sr-frame-grid">${draft.frames.map((x,i) => `<button class="sr-frame-card" data-frame="${i}"><span class="sr-card-preview">✦</span><span class="sr-card-number">QUADRO ${String(i + 1).padStart(2,'0')}</span><strong>${escape(x.title || 'Sem título')}</strong><small>${x.elements.length} ${x.elements.length === 1 ? 'item' : 'itens'}</small></button>`).join('')}<button class="sr-new-card" data-action="add-frame"><span>＋</span>Novo quadro</button></div></div>`
@@ -82,6 +82,10 @@ function renderEditor() {
       case 'back-frame': panel='frame'; selection=-1; renderEditor(); break;
       case 'add-frame': draft.frames.push(emptyFrame()); frameIndex=draft.frames.length-1; selection=-1; panel='frame'; renderEditor(); break;
       case 'delete-frame': if(draft.frames.length===1) { ui.notifications.warn('É necessário manter ao menos um quadro.'); return; } draft.frames.splice(frameIndex,1); frameIndex=Math.min(frameIndex,draft.frames.length-1); selection=-1; panel='list'; renderEditor(); break;
+      case 'pick-background': chooseImage(f, 'backgroundImage'); break;
+      case 'clear-background': f.backgroundImage=''; renderEditor(); break;
+      case 'pick-image': chooseImage(item, 'src'); break;
+      case 'clear-image': item.src=''; renderEditor(); break;
       case 'delete-item': frame().elements.splice(selection,1); selection=-1; panel='frame'; renderEditor(); break;
       case 'save': await save(); break;
       case 'present': await save(); await broadcast({active:true,recap:copy(draft),frame:0,step:0}); break;
@@ -116,6 +120,16 @@ function renderEditor() {
     node.onpointerup = () => { selection=index; panel='item'; renderEditor(); };
   }));
 }
+function fileName(path) { return path ? path.split('/').pop() : 'Nenhuma imagem selecionada'; }
+function chooseImage(target, property) {
+  const FilePicker = foundry.applications.apps.FilePicker.implementation;
+  const picker = new FilePicker({
+    type: 'image',
+    current: target[property] || '',
+    callback: path => { target[property] = path; if (editor) renderEditor(); }
+  });
+  picker.render({force: true});
+}
 function validColor(value) { return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#211e2a'; }
 function applyBackground(target, f) {
   target.style.backgroundColor = validColor(f.backgroundColor);
@@ -123,7 +137,7 @@ function applyBackground(target, f) {
 }
 function elementMarkup(e,i,editable=false,selected=false) {
   const x=Math.max(0,Math.min(100,Number(e.x)||0)), y=Math.max(0,Math.min(100,Number(e.y)||0));
-  const content=e.type==='image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione e informe o caminho') : escape(e.content);
+  const content=e.type==='image' ? (e.src ? `<img src="${escape(e.src)}" alt="">` : 'Imagem: selecione um arquivo na lateral') : escape(e.content);
   return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%">${content}</div>`;
 }
 async function save() { await game.settings.set(ID,'recap',copy(draft)); ui.notifications.info('Session Recap salvo.'); }
