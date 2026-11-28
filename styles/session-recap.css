@@ -1,0 +1,24 @@
+.sr-launch { position: fixed; right: 12px; top: 70px; z-index: 70; width: auto; background: #281d2e; color: white; }
+.sr-editor { position: fixed; inset: 6vh 6vw; z-index: 100; display: flex; flex-direction: column; color: #eee; background: #211d24; border: 1px solid #b49561; box-shadow: 0 4px 30px #000b; padding: 12px; }
+.sr-editor header, .sr-editor footer, .sr-row { display: flex; align-items: center; gap: 6px; }
+.sr-editor header { justify-content: space-between; font-size: 1.2em; }
+.sr-editor button, .sr-controls button { width: auto; color: #eee; background: #49404e; border: 1px solid #78697d; }
+.sr-editor button.active { background: #866238; }
+.sr-editor input { color: #eee; background: #322a37; }
+.sr-editor label { display: flex; flex: 1; flex-direction: column; }
+.sr-editor footer { justify-content: flex-end; padding-top: 8px; }
+.sr-work { display: flex; gap: 12px; min-height: 0; flex: 1; }
+.sr-work aside { width: 200px; overflow: auto; }
+.sr-work aside .sr-row button:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.sr-work main { flex: 1; min-width: 0; overflow: auto; }
+.sr-canvas, .sr-stage { position: relative; aspect-ratio: 16 / 9; background: #151019; overflow: hidden; }
+.sr-canvas { width: 100%; border: 1px solid #66556b; }
+.sr-item { position: absolute; color: #fff; font-size: clamp(14px, 2vw, 30px); white-space: pre-wrap; max-width: 35%; text-shadow: 0 2px 5px #000; }
+.sr-item img { display: block; max-width: 100%; max-height: 40vh; }
+.sr-item.editable { cursor: grab; border: 1px dashed #c2a76f; min-width: 4em; touch-action: none; }
+.sr-elements { max-height: 170px; overflow: auto; }
+.sr-elements .sr-row button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.sr-presentation { position: fixed; inset: 0; z-index: 200; background: #000; display: flex; align-items: center; justify-content: center; }
+.sr-stage { width: min(100vw, 177.78vh); max-height: 100vh; }
+.sr-controls { position: absolute; bottom: 12px; display: flex; gap: 8px; align-items: center; padding: 8px; background: #222d; color: #fff; }
+.sr-audio { position: absolute; top: 16px; right: 16px; width: auto; background: #493953; color: white; }
