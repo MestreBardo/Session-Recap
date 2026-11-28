@@ -1,4 +1,3 @@
-.sr-launch { position: fixed; right: 16px; top: 76px; z-index: 70; width: auto; padding: 7px 14px; border: 1px solid #af9670; border-radius: 8px; background: #24202d; color: #f1e8d7; box-shadow: 0 8px 24px #0006; }
 .sr-editor { position: fixed; inset: 5vh 5vw; z-index: 100; display: flex; flex-direction: column; color: #eee8e0; background: #17151d; border: 1px solid #554a4b; border-radius: 14px; box-shadow: 0 24px 80px #000c; overflow: hidden; font-family: sans-serif; }
 .sr-editor * { box-sizing: border-box; }
 .sr-editor header { display: flex; align-items: center; justify-content: space-between; min-height: 68px; padding: 12px 20px; background: #201c26; border-bottom: 1px solid #3b323d; }
