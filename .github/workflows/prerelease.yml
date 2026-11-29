@@ -1,0 +1,19 @@
+name: Publish Foundry release
+on:
+  push:
+    branches: [feature/primeira-apresentacao]
+    paths: [.github/workflows/prerelease.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package module
+        run: zip -r session-recap.zip module.json scripts styles README.md
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.14 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.14' --notes 'Biblioteca para criar e administrar vários recaps por mundo, com importação do recap existente. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
