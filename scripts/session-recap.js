@@ -2,7 +2,8 @@ const ID = 'session-recap';
 const CHANNEL = `module.${ID}`;
 const emptyFrame = () => ({ title: 'Novo quadro', music: '', backgroundColor: '#211e2a', backgroundImage: '', elements: [] });
 const emptyRecap = () => ({ frames: [emptyFrame()] });
-let draft, frameIndex = 0, selection = -1, panel = 'list', editor, presentation;
+const emptyLibrary = () => ({ initialized: false, recaps: [] });
+let draft, currentRecapId, frameIndex = 0, selection = -1, panel = 'list', editor, presentation;
 let previousPresentation = null;
 let previousPresentationSignature = null;
 const audioTracks = { general: null, frame: null };
@@ -51,6 +52,7 @@ function nextPosition(frames, index, step, direction) {
 
 Hooks.once('init', () => {
   game.settings.register(ID, 'recap', { scope: 'world', config: false, type: Object, default: emptyRecap() });
+  game.settings.register(ID, 'library', { scope: 'world', config: false, type: Object, default: emptyLibrary() });
   game.settings.register(ID, 'localVolume', { scope: 'client', config: false, type: Number, default: 1 });
   game.settings.register(ID, 'presentation', { scope: 'world', config: false, type: Object, default: { active: false } });
   game.keybindings.register(ID, 'next', { name: 'Próximo passo do Session Recap', editable: [{key: 'ArrowRight'}], onDown: () => navigate(1), restricted: true });
@@ -90,14 +92,58 @@ Hooks.once('ready', () => {
   game.modules.get(ID).api = { open: openEditor };
 });
 
-function openEditor() {
+async function loadLibrary() {
+  const stored = copy(game.settings.get(ID, 'library'));
+  if (stored.initialized) return stored;
+  // Keep the original setting intact as a backup and import it once.
+  const legacy = copy(game.settings.get(ID, 'recap'));
+  const existing = legacy && Array.isArray(legacy.frames) && legacy.frames.length ? legacy : emptyRecap();
+  const library = { initialized: true, recaps: [{...existing, id: foundry.utils.randomID(), name: 'Meu primeiro recap'}] };
+  await game.settings.set(ID, 'library', library);
+  return library;
+}
+async function openEditor() {
   if (!game.user.isGM) return;
-  draft = copy(game.settings.get(ID, 'recap'));
-  if (!Array.isArray(draft.frames) || !draft.frames.length) draft = emptyRecap();
+  if (editor) { ui.notifications.info('O Session Recap já está aberto.'); return; }
+  try {
+    const library = await loadLibrary();
+    editor = document.createElement('section'); editor.className = 'sr-editor'; document.body.append(editor);
+    renderLibrary(library);
+  } catch (error) {
+    console.error('Session Recap | Não foi possível abrir a biblioteca', error);
+    ui.notifications.error('Não foi possível abrir os recaps.');
+  }
+}
+function renderLibrary(library) {
+  currentRecapId = null; draft = null;
+  editor.innerHTML = `<header><div class="sr-brand"><span class="sr-brand-icon">✦</span><div><strong>Session Recap</strong><small>ESTÚDIO DE HISTÓRIAS</small></div></div><button class="sr-close" data-library-close title="Fechar">✕</button></header><div class="sr-library"><div class="sr-section-label">SUA BIBLIOTECA</div><div class="sr-library-heading"><div><h1>Seus recaps</h1><p>Crie uma apresentação para cada sessão ou história.</p></div><button data-library-create>＋ Novo recap</button></div><div class="sr-library-grid">${library.recaps.map(recap => `<article class="sr-library-card"><button class="sr-library-open" data-recap-open="${escape(recap.id)}"><span class="sr-card-preview">✦</span><strong>${escape(recap.name || 'Recap sem nome')}</strong><small>${Array.isArray(recap.frames) ? recap.frames.length : 0} quadro(s)</small></button><button class="sr-library-delete" data-recap-delete="${escape(recap.id)}" title="Excluir recap" aria-label="Excluir ${escape(recap.name || 'recap')}">✕</button></article>`).join('')}<button class="sr-new-card" data-library-create><span>＋</span>Novo recap</button></div></div>`;
+  editor.querySelector('[data-library-close]').onclick = () => { editor.remove(); editor = null; };
+  editor.querySelectorAll('[data-library-create]').forEach(button => button.onclick = async () => {
+    const fresh = copy(game.settings.get(ID, 'library'));
+    const recap = {...emptyRecap(), id:foundry.utils.randomID(), name:'Novo recap'};
+    fresh.recaps.push(recap);
+    await game.settings.set(ID, 'library', fresh);
+    selectRecap(recap);
+  });
+  editor.querySelectorAll('[data-recap-open]').forEach(button => button.onclick = () => {
+    const current=game.settings.get(ID, 'library').recaps.find(entry => entry.id === button.dataset.recapOpen);
+    if (!current) { ui.notifications.warn('Este recap não está mais disponível.'); return; }
+    selectRecap(current);
+  });
+  editor.querySelectorAll('[data-recap-delete]').forEach(button => button.onclick = async () => {
+    const fresh=copy(game.settings.get(ID, 'library'));
+    const entry=fresh.recaps.find(recap => recap.id === button.dataset.recapDelete);
+    if (!entry || !window.confirm(`Excluir o recap "${entry.name || 'Sem nome'}" e todos os seus quadros?`)) return;
+    fresh.recaps=fresh.recaps.filter(recap => recap.id !== entry.id);
+    await game.settings.set(ID, 'library', fresh);
+    renderLibrary(fresh);
+  });
+}
+function selectRecap(recap) {
+  draft = copy(recap); currentRecapId = recap.id;
+  if (!Array.isArray(draft.frames) || !draft.frames.length) draft.frames = [emptyFrame()];
   for (const f of draft.frames) f.elements.forEach((element, index) => { element.step = itemStep(element, index); });
-  frameIndex = 0; selection = -1; panel = 'list';
-  editor?.remove(); editor = document.createElement('section');
-  editor.className = 'sr-editor'; document.body.append(editor); renderEditor();
+  frameIndex = 0; selection = -1; panel = 'list'; renderEditor();
 }
 
 function renderEditor() {
@@ -110,7 +156,7 @@ function renderEditor() {
     .map(({element:e, index:i, step}) => `<div class="sr-sequence-row"><button class="sr-sequence-item" data-select="${i}"><span>${step === 0 ? 'INÍCIO' : `PASSO ${step}`}</span> ${escape(itemLabel(e))}</button></div>`).join('');
   let sidebar;
   if (panel === 'list') {
-    sidebar = `<div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button><div class="sr-side-sequence"><div class="sr-aside-title">TRILHA SONORA</div><h3>Música geral</h3><p>Toca durante toda a apresentação.</p>${musicControls(draft, 'general')}</div>`;
+    sidebar = `<button class="sr-back" data-action="back-library">← Todos os recaps</button><div class="sr-aside-title">SUA APRESENTAÇÃO</div><div class="sr-fields"><label>Nome do recap<input data-recap-name value="${escape(draft.name || '')}"></label></div><div class="sr-sidebar-heading"><div><h2>Quadros</h2><p>Organize os momentos da sessão.</p></div><button data-action="add-frame" title="Novo quadro">＋</button></div><div class="sr-frame-list">${frameList}</div><button class="sr-add-frame" data-action="add-frame">＋ Novo quadro</button><div class="sr-side-sequence"><div class="sr-aside-title">TRILHA SONORA</div><h3>Música geral</h3><p>Toca durante toda a apresentação.</p>${musicControls(draft, 'general')}</div>`;
   } else if (panel === 'frame') {
     sidebar = `<button class="sr-back" data-action="back-list">← Todos os quadros</button><div class="sr-aside-title">QUADRO ${String(frameIndex + 1).padStart(2, '0')}</div><h2>Configurações</h2><div class="sr-fields"><label>Nome do quadro<input data-field="title" value="${escape(f.title)}"></label><label>Cor do fundo<input type="color" data-field="backgroundColor" value="${escape(validColor(f.backgroundColor))}"></label><div class="sr-file-field"><span>Imagem de fundo</span><button type="button" data-action="pick-background"><i class="fa-solid fa-image" aria-hidden="true"></i> ${f.backgroundImage ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(f.backgroundImage))}</small>${f.backgroundImage ? '<button type="button" class="sr-clear-file" data-action="clear-background">Remover imagem</button>' : ''}</div>${musicControls(f, 'frame')}</div><div class="sr-side-sequence"><div class="sr-aside-title">SEQUÊNCIA</div><h3>Ordem de aparição</h3><p>Itens no mesmo passo aparecem juntos. Passo 0 aparece desde o início.</p>${sequence || '<p>Nenhum item adicionado ainda.</p>'}</div><button class="sr-danger" data-action="delete-frame">Excluir quadro</button>`;
   } else {
@@ -118,13 +164,15 @@ function renderEditor() {
     sidebar = `<button class="sr-back" data-action="back-frame">← Configurações do quadro</button><div class="sr-aside-title">ITEM ${String(selection + 1).padStart(2, '0')}</div><h2>${escape(itemLabel(item))}</h2><p class="sr-sidebar-description">Ajuste o conteúdo e arraste o item no quadro para mudar sua posição.</p><div class="sr-fields">${isText || isSpeech ? `<label>Conteúdo<textarea data-element-value rows="5">${escape(item.content || '')}</textarea></label>` : isImage ? `<div class="sr-file-field"><span>Imagem</span><button type="button" data-action="pick-image"><i class="fa-solid fa-image" aria-hidden="true"></i> ${item.src ? 'Trocar imagem' : 'Escolher imagem'}</button><small>${escape(fileName(item.src))}</small>${item.src ? '<button type="button" class="sr-clear-file" data-action="clear-image">Remover imagem</button>' : ''}</div>` : ''}${isShape ? `<label>Cor da forma <input type="color" data-item-color value="${escape(shapeColor(item))}"></label>` : ''}${isText || isSpeech ? `<label>Fonte<select data-text-font>${Object.entries(FONT_OPTIONS).map(([key, option]) => `<option value="${key}" ${key === fontKey(item) ? 'selected' : ''}>${option.label}</option>`).join('')}</select></label><label>Tamanho da fonte <input type="number" min="8" max="160" step="1" data-text-size value="${fontSize(item)}"></label><label>Cor do texto <input type="color" data-text-color value="${textColor(item)}"></label>` : ''}</div><div class="sr-item-step"><label>Quando aparece <input type="number" min="0" step="1" data-item-step value="${itemStep(item, selection)}"></label><small>0: já aparece no início. Itens com o mesmo número aparecem juntos.</small></div><button class="sr-danger" data-action="delete-item">Excluir item</button>`;
   }
   const workspace = panel === 'list'
-    ? `<div class="sr-overview"><div class="sr-section-label">SUA HISTÓRIA</div><h1>Momentos da última sessão</h1><p>Selecione um quadro para editar ou crie um novo.</p><div class="sr-frame-grid">${draft.frames.map((x,i) => `<button class="sr-frame-card" data-frame="${i}"><span class="sr-card-preview">✦</span><span class="sr-card-number">QUADRO ${String(i + 1).padStart(2,'0')}</span><strong>${escape(x.title || 'Sem título')}</strong><small>${x.elements.length} ${x.elements.length === 1 ? 'item' : 'itens'}</small></button>`).join('')}<button class="sr-new-card" data-action="add-frame"><span>＋</span>Novo quadro</button></div></div>`
+    ? `<div class="sr-overview"><div class="sr-section-label">SUA HISTÓRIA</div><h1>${escape(draft.name || 'Recap sem nome')}</h1><p>Selecione um quadro para editar ou crie um novo.</p><div class="sr-frame-grid">${draft.frames.map((x,i) => `<button class="sr-frame-card" data-frame="${i}"><span class="sr-card-preview">✦</span><span class="sr-card-number">QUADRO ${String(i + 1).padStart(2,'0')}</span><strong>${escape(x.title || 'Sem título')}</strong><small>${x.elements.length} ${x.elements.length === 1 ? 'item' : 'itens'}</small></button>`).join('')}<button class="sr-new-card" data-action="add-frame"><span>＋</span>Novo quadro</button></div></div>`
     : `<div class="sr-workspace-header"><div><div class="sr-section-label">EDITANDO QUADRO ${String(frameIndex+1).padStart(2,'0')}</div><h1>${escape(f.title || 'Sem título')}</h1></div><span>Clique com o botão direito para adicionar · Arraste para posicionar</span></div><div class="sr-canvas" tabindex="0" aria-label="Quadro: clique com o botão direito para adicionar texto ou imagem">${f.elements.map((e,i) => elementMarkup(e,i,true, i === selection)).join('')}${!f.elements.length ? '<div class="sr-empty"><span>✦</span><strong>Seu quadro está vazio</strong><small>Clique com o botão direito para adicionar texto ou imagem.</small></div>' : ''}</div>`;
   editor.innerHTML = `<header><div class="sr-brand"><span class="sr-brand-icon">✦</span><div><strong>Session Recap</strong><small>ESTÚDIO DE HISTÓRIAS</small></div></div><button class="sr-close" data-action="close" title="Fechar">✕</button></header><div class="sr-work"><aside>${sidebar}</aside><main>${workspace}</main></div><footer><button data-action="stop">Encerrar apresentação</button><div><button data-action="save">Salvar</button><button data-action="present">Salvar e apresentar</button></div></footer>`;
   editor.querySelectorAll('[data-frame]').forEach(b => b.onclick = () => { frameIndex=Number(b.dataset.frame); selection=-1; panel='frame'; renderEditor(); });
   editor.querySelectorAll('[data-field]').forEach(input => input.onchange = () => { frame()[input.dataset.field]=input.value; renderEditor(); });
   editor.querySelectorAll('[data-move-frame]').forEach(b => b.onclick = () => { const from=Number(b.dataset.moveFrame), to=from+Number(b.dataset.direction); if(to<0||to>=draft.frames.length)return; [draft.frames[from],draft.frames[to]]=[draft.frames[to],draft.frames[from]]; if(frameIndex===from)frameIndex=to; else if(frameIndex===to)frameIndex=from; renderEditor(); });
   editor.querySelectorAll('[data-select]').forEach(b => b.onclick = () => { selection=Number(b.dataset.select); panel='item'; renderEditor(); });
+  const recapName=editor.querySelector('[data-recap-name]');
+  if (recapName) recapName.onchange=() => { draft.name=recapName.value.trim() || 'Recap sem nome'; renderEditor(); };
   const trackVolume=editor.querySelector('[data-track-volume]');
   if (trackVolume) trackVolume.oninput=() => { const target=trackVolume.dataset.trackVolume === 'general' ? draft : frame(); target.musicVolume=clampVolume(Number(trackVolume.value)/100); editor.querySelector('[data-track-value]').textContent=`${trackVolume.value}%`; };
   const stepInput = editor.querySelector('[data-item-step]');
@@ -150,6 +198,7 @@ function renderEditor() {
   editor.querySelectorAll('[data-action]').forEach(b => b.onclick = async () => {
     switch(b.dataset.action) {
       case 'close': editor.remove(); editor=null; break;
+      case 'back-library': await save(true); renderLibrary(copy(game.settings.get(ID, 'library'))); break;
       case 'back-list': panel='list'; selection=-1; renderEditor(); break;
       case 'back-frame': panel='frame'; selection=-1; renderEditor(); break;
       case 'add-frame': draft.frames.push(emptyFrame()); frameIndex=draft.frames.length-1; selection=-1; panel='frame'; renderEditor(); break;
@@ -248,7 +297,14 @@ function elementMarkup(e,i,editable=false,selected=false,animate=false) {
   const resize = editable && selected && (e.type === 'image' || shape) ? '<span class="sr-resize-handle" data-resize title="Arraste para redimensionar"></span>' : '';
   return `<div class="sr-item ${editable?'editable':''} ${selected?'selected':''} ${animate?'sr-appear':''} ${sized?'sr-sized':''} ${e.type==='image'?'sr-image':''} ${shape ? `sr-shape sr-shape-${e.type}` : ''}" ${editable?`data-item="${i}"`:''} style="left:${x}%;top:${y}%;${sizeStyle}${colorStyle}${textStyle}">${content}${resize}</div>`;
 }
-async function save() { await game.settings.set(ID,'recap',copy(draft)); ui.notifications.info('Session Recap salvo.'); }
+async function save(silent=false) {
+  const library=copy(game.settings.get(ID, 'library'));
+  const index=library.recaps.findIndex(recap => recap.id === currentRecapId);
+  if (index < 0) { ui.notifications.error('Este recap não existe mais. As alterações não foram salvas.'); throw new Error('Recap removido'); }
+  library.recaps[index]=copy(draft);
+  await game.settings.set(ID, 'library', library);
+  if (!silent) ui.notifications.info('Session Recap salvo.');
+}
 async function broadcast(state) { if(!game.user.isGM)return; await game.settings.set(ID,'presentation',state); game.socket.emit(CHANNEL,{type:'state',state}); showPresentation(state); }
 async function navigate(direction) {
   if(!game.user.isGM || editor?.contains(document.activeElement) && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return false;
