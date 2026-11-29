@@ -16,4 +16,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1.13 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.13' --notes 'Transição suave de fade para elementos recém-revelados. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
+          gh release create v0.1.14 --target "$GITHUB_SHA" --latest --title 'Session Recap v0.1.14' --notes 'Biblioteca para criar e administrar vários recaps por mundo, com importação do recap existente. Ainda não validada no Foundry VTT v14; a sincronização e o áudio precisam de testes em uma instalação real.' module.json session-recap.zip
