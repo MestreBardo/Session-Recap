@@ -107,3 +107,14 @@
 @keyframes sr-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .sr-stage .sr-item.sr-appear { animation: sr-fade-in 500ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .sr-stage .sr-item.sr-appear { animation: none; } }
+.sr-library { overflow: auto; flex: 1; padding: 36px; }
+.sr-library-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; max-width: 1100px; }
+.sr-library h1 { margin: 0; color: #f5eee6; font-size: 26px; }
+.sr-library p { color: #b4a3ac; }
+.sr-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 240px)); gap: 16px; margin-top: 28px; }
+.sr-library-card { position: relative; min-width: 0; }
+.sr-editor .sr-library-open { width: 100%; min-height: 180px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px; text-align: left; background: #26212c; }
+.sr-library-open strong { max-width: 100%; overflow-wrap: anywhere; }
+.sr-library-open small { color: #b4a3ac; }
+.sr-editor .sr-library-delete { position: absolute; top: 18px; right: 18px; min-height: 25px; padding: 0 6px; background: #26212ccc; }
+.sr-editor .sr-library-grid .sr-new-card { min-height: 180px; }
